@@ -30,6 +30,7 @@ import com.syconx.us2us.domain.ConversationAttachment
 import com.syconx.us2us.domain.DisappearingTimer
 import com.syconx.us2us.domain.GhostState
 import com.syconx.us2us.domain.LiveLocationSnapshot
+import com.syconx.us2us.domain.LocalNetworkAccess
 import com.syconx.us2us.domain.MediaPayload
 import com.syconx.us2us.domain.MediaSource
 import com.syconx.us2us.domain.Message
@@ -147,6 +148,7 @@ class RealMessengerService(
     private val context get() = platform.context
     private val pickers = SystemPickers(platform.context)
     private val locationAccess = LocationAccess(platform.context, platform)
+    private val localNetwork = LocalNetworkPermission(platform)
     private val location = LocationProvider(platform.context, locationAccess)
     private val positions = DevicePositionWatcher(platform.context, locationAccess)
     private var currentDevicePreferences: (() -> com.syconx.us2us.domain.DevicePreferencesSnapshot)? = null
@@ -1613,6 +1615,10 @@ class RealMessengerService(
         }
         LiveDeviceTransfer.send(this, runtime.transferHistory(preferences), invitation, main, io, progress)
     }
+
+    override fun localNetworkAccess(): LocalNetworkAccess = localNetwork.access
+
+    override suspend fun requestLocalNetworkAccess(): LocalNetworkAccess = withContext(main) { localNetwork.request() }
 
     override fun connectDevicePreferences(current: () -> com.syconx.us2us.domain.DevicePreferencesSnapshot) {
         currentDevicePreferences = current

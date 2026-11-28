@@ -2,6 +2,7 @@ package com.syconx.us2us.feature.settings
 
 import com.syconx.us2us.domain.DesignClock
 import com.syconx.us2us.domain.DeviceTransferFailure
+import com.syconx.us2us.domain.LocalNetworkAccess
 import com.syconx.us2us.domain.design.DesignFixtures
 import com.syconx.us2us.fixtures.FixturesMessengerService
 import kotlin.time.Duration
@@ -153,6 +154,132 @@ class DeviceTransferModelTest {
         finishWork()
         val delivered = model.stage as DeviceTransferReceiveModel.Stage.Delivered
         assertEquals(DesignFixtures.DEMO_BACKUP_PASSWORD, delivered.delivery.password)
+    }
+
+    @Test
+    fun theOldPhoneAsksForTheLocalNetworkOnceBeforeTheScanner() = runTest {
+        val service = service().apply {
+            localNetwork = LocalNetworkAccess.NotAsked
+            localNetworkAnswer = LocalNetworkAccess.Allowed
+        }
+        val model = DeviceTransferSendModel(service, backgroundScope)
+        model.start()
+        model.scan()
+        runCurrent()
+        assertEquals(DeviceTransferSendModel.Stage.Scanning, model.stage)
+        assertEquals(1, service.localNetworkQuestions)
+        // Allowed from then on: “Yeniden dene” goes straight back to the scanner.
+        model.scan()
+        assertEquals(DeviceTransferSendModel.Stage.Scanning, model.stage)
+        assertEquals(1, service.localNetworkQuestions)
+    }
+
+    @Test
+    fun theOldPhoneRefusedSaysWhyAndAsksAgainOnlyOnAllow() = runTest {
+        val service = service().apply {
+            localNetwork = LocalNetworkAccess.NotAsked
+            localNetworkAnswer = LocalNetworkAccess.Refused
+        }
+        val model = DeviceTransferSendModel(service, backgroundScope)
+        model.start()
+        model.scan()
+        runCurrent()
+        assertEquals(DeviceTransferSendModel.Stage.NeedsLocalNetwork(LocalNetworkAccess.Refused), model.stage)
+        // Another try without “İzin ver” does not put the question up again.
+        model.scan()
+        runCurrent()
+        assertEquals(DeviceTransferSendModel.Stage.NeedsLocalNetwork(LocalNetworkAccess.Refused), model.stage)
+        assertEquals(1, service.localNetworkQuestions)
+        service.localNetworkAnswer = LocalNetworkAccess.Allowed
+        model.allowLocalNetwork()
+        runCurrent()
+        assertEquals(DeviceTransferSendModel.Stage.Scanning, model.stage)
+        assertEquals(2, service.localNetworkQuestions)
+    }
+
+    @Test
+    fun theOldPhoneRefusedForGoodGoesOnOnceTheSettingsAllowIt() = runTest {
+        val service = service().apply { localNetwork = LocalNetworkAccess.InSettings }
+        val model = DeviceTransferSendModel(service, backgroundScope)
+        model.start()
+        model.scan()
+        runCurrent()
+        assertEquals(DeviceTransferSendModel.Stage.NeedsLocalNetwork(LocalNetworkAccess.InSettings), model.stage)
+        model.allowLocalNetwork()
+        runCurrent()
+        assertEquals("Android no longer asks", 0, service.localNetworkQuestions)
+        model.appReturned()
+        assertEquals(DeviceTransferSendModel.Stage.NeedsLocalNetwork(LocalNetworkAccess.InSettings), model.stage)
+        service.localNetwork = LocalNetworkAccess.Allowed
+        model.appReturned()
+        assertEquals(DeviceTransferSendModel.Stage.Scanning, model.stage)
+    }
+
+    @Test
+    fun goingBackWhileAndroidAsksDropsTheLateAnswer() = runTest {
+        val answer = kotlinx.coroutines.CompletableDeferred<LocalNetworkAccess>()
+        val fixtures = service().apply { localNetwork = LocalNetworkAccess.NotAsked }
+        val service = object : com.syconx.us2us.domain.MessengerService by fixtures {
+            override suspend fun requestLocalNetworkAccess(): LocalNetworkAccess = answer.await()
+        }
+        val model = DeviceTransferSendModel(service, backgroundScope)
+        model.start()
+        model.scan()
+        runCurrent()
+        assertEquals("the code page stays under the system's question", DeviceTransferSendModel.Stage.Code, model.stage)
+        model.backToIntro()
+        answer.complete(LocalNetworkAccess.Allowed)
+        runCurrent()
+        assertEquals(DeviceTransferSendModel.Stage.Intro, model.stage)
+    }
+
+    @Test
+    fun theNewPhoneListensOnlyOnceTheLocalNetworkIsAllowed() = runTest {
+        var opened = 0
+        val fixtures = service().apply {
+            localNetwork = LocalNetworkAccess.NotAsked
+            localNetworkAnswer = LocalNetworkAccess.Refused
+        }
+        val service = object : com.syconx.us2us.domain.MessengerService by fixtures {
+            override suspend fun startReceivingAccount(): com.syconx.us2us.domain.DeviceTransferIncoming {
+                opened += 1
+                return fixtures.startReceivingAccount()
+            }
+        }
+        val model = DeviceTransferReceiveModel(service, backgroundScope)
+        model.start()
+        runCurrent()
+        assertEquals(DeviceTransferReceiveModel.Stage.NeedsLocalNetwork(LocalNetworkAccess.Refused), model.stage)
+        assertEquals("nothing listens", 0, opened)
+        // Back in front without “İzin ver”: the page stays, no second question.
+        model.appLeft()
+        model.appReturned()
+        runCurrent()
+        assertEquals(DeviceTransferReceiveModel.Stage.NeedsLocalNetwork(LocalNetworkAccess.Refused), model.stage)
+        assertEquals(1, fixtures.localNetworkQuestions)
+        fixtures.localNetworkAnswer = LocalNetworkAccess.Allowed
+        model.allowLocalNetwork()
+        runCurrent()
+        assertTrue(model.stage is DeviceTransferReceiveModel.Stage.Waiting)
+        assertEquals(1, opened)
+        model.finish()
+    }
+
+    @Test
+    fun theNewPhoneRefusedForGoodShowsItsCodeOnceTheSettingsAllowIt() = runTest {
+        val service = service().apply { localNetwork = LocalNetworkAccess.InSettings }
+        val model = DeviceTransferReceiveModel(service, backgroundScope)
+        model.appReturned()
+        runCurrent()
+        assertEquals(DeviceTransferReceiveModel.Stage.NeedsLocalNetwork(LocalNetworkAccess.InSettings), model.stage)
+        assertEquals(0, service.localNetworkQuestions)
+        // To the settings and back.
+        model.appLeft()
+        service.localNetwork = LocalNetworkAccess.Allowed
+        model.appReturned()
+        runCurrent()
+        assertTrue(model.stage is DeviceTransferReceiveModel.Stage.Waiting)
+        model.finish()
     }
 
     @Test

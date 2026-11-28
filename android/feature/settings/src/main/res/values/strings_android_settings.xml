@@ -3,4 +3,12 @@
     <!-- 7.1 › Dil and its picker: each language in its own name, the same in every UI language. -->
     <string name="settings_android_language_turkish" translatable="false">Türkçe</string>
     <string name="settings_android_language_english" translatable="false">English</string>
+    <!-- 7.1 › Yeni telefona taşı, either phone, Android 17+: the local network is not allowed yet. -->
+    <string name="settings_android_transfer_localnetwork_title">Allow the local network</string>
+    <!-- Not asked yet, or refused once: why, then the system's question on “Allow”. -->
+    <string name="settings_android_transfer_localnetwork_body">To move your account, the two phones talk directly over the same Wi-Fi; nothing goes to a server. For this, Android asks whether us2us may use the local network.</string>
+    <!-- Refused for good: only the app's settings can allow it. -->
+    <string name="settings_android_transfer_localnetwork_settings">us2us may not use the local network, so the two phones cannot reach each other. Allow it in the app’s settings under Permissions, then come back.</string>
+    <string name="settings_android_transfer_localnetwork_allow">Allow</string>
+    <string name="settings_android_transfer_localnetwork_opensettings">Open Settings</string>
 </resources>

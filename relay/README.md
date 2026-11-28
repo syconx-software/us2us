@@ -484,6 +484,19 @@ them on the actual host is still required:
 - **Version disclosure.** Every site server block sets `server_tokens off;`.
   Apply it to the actual nginx config, validate with `nginx -t`, then reload.
   This does not change the access/error logging or TLS isolation policies.
+- **Binary log.** A shared MySQL keeps its binary log on for the other sites
+  (Ubuntu's MySQL 8.0 default: row-based, full row images, 30 days), so
+  `deploy/mysql/us2us.cnf` cannot be used there. Without
+  `DB_OUT_OF_BINARY_LOG=1` that log keeps a copy of every envelope, pre-key,
+  token hash, avatar record and account row the relay writes or deletes, with
+  the second it happened, for as long as the server keeps its logs; the
+  privacy policy allows none of that. Grant the runtime user
+  `SESSION_VARIABLES_ADMIN ON *.*` (the one global privilege the deploy
+  preflight accepts), add `DB_OUT_OF_BINARY_LOG=1` to `~/us2us.env`, reload
+  pm2, and check that the relay's connections show `sql_log_bin` `OFF` in
+  `performance_schema.variables_by_thread`. Logs written before stay until
+  `binlog_expire_logs_seconds` removes them. Leave it off only if this
+  database is replicated.
 
 Before production: test a signed/reviewed release on staging, validate actual
 Node version/pm2 configuration, establish private migration credentials, check
@@ -647,6 +660,7 @@ stop the relay at startup with a list of every problem.
 | `HOST`, `PORT` | all interfaces, 3000 | Listen address (Nitro). Use `127.0.0.1` behind nginx. |
 | `DATABASE_URL` | — | `mysql://user:pass@host:port/db` |
 | `DB_POOL_SIZE` | 10 | MySQL connections |
+| `DB_OUT_OF_BINARY_LOG` | 0 | `1`: the relay's connections write nothing to MySQL's binary log (needs `SESSION_VARIABLES_ADMIN`; without it a connection still works and says so in the log). Turn it on wherever the binary log is on and this database is not replicated, as on a shared host |
 | `POW_SECRET` | — | HMAC key for PoW challenges, ≥ 32 characters |
 | `POW_DIFFICULTY_REGISTER` / `_MESSAGE` | 22 / 18 | Leading zero bits required |
 | `POW_DIFFICULTY_REGISTER_MAX` | 26 | Ceiling of the adaptive registration difficulty (≤ 28) |
@@ -788,7 +802,13 @@ süreç, derlenmiş `.output/server/index.mjs`, `NODE_ENV=production`,
 zaman değiştirmez, yalnızca şablondan farklıysa not düşer; kopyalamak elle
 yapılır. Sunucuda derleme yapmamak, migration'lar için ayrı bir veritabanı
 kullanıcısı ve nginx'te `server_tokens off` önerileri İngilizce *Hardening
-still to do* bölümündedir.
+still to do* bölümündedir. Paylaşılan MySQL'de binary log diğer siteler için
+açık kalır (Ubuntu'da varsayılan: satır tabanlı, 30 gün) ve aktarıcının
+yazdığı ya da sildiği her zarfın, ön anahtarın, belirteç özetinin ve hesap
+satırının bir kopyasını o süre boyunca tutar; gizlilik politikası buna izin
+vermez. Bu yüzden çalışma kullanıcısına `SESSION_VARIABLES_ADMIN ON *.*`
+yetkisi verilir, `~/us2us.env` dosyasına `DB_OUT_OF_BINARY_LOG=1` yazılır ve
+pm2 yeniden yüklenir (ayrıntı İngilizce *Binary log* maddesinde).
 
 **Ubuntu 24.04 kurulumu.** Node.js 24, pnpm, nginx, certbot ve MySQL kurun.
 `deploy/mysql/us2us.cnf` ile binary log'u kapatın (silinen zarfların

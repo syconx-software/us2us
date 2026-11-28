@@ -20,6 +20,25 @@ enum class DeviceTransferFailure {
     NoSpace,
 }
 
+/**
+ * Android 17+: whether this app may reach the other phone over the local network. A direct transfer
+ * needs it on both phones once the app targets API 37 (the system's local network permission);
+ * on earlier Android, and while the app targets less, it is always [Allowed].
+ */
+enum class LocalNetworkAccess {
+    /** Allowed, or not needed on this phone. */
+    Allowed,
+
+    /** Not asked yet: the system's question comes up as the transfer starts. */
+    NotAsked,
+
+    /** Refused, and Android would ask again: the transfer says why and asks on “İzin ver”. */
+    Refused,
+
+    /** Refused for good: only the app's settings can allow it. */
+    InSettings,
+}
+
 /** What the new phone received: a backup file and the password that opens it. */
 data class DeviceTransferDeliveryInfo(val file: URI, val password: String)
 

@@ -1,5 +1,9 @@
 package com.syconx.us2us.feature.settings
 
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.togetherWith
@@ -23,6 +27,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -34,6 +39,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.syconx.us2us.domain.DeviceTransferFailure
+import com.syconx.us2us.domain.LocalNetworkAccess
 import com.syconx.us2us.domain.MessengerException
 import com.syconx.us2us.domain.MessengerService
 import com.syconx.us2us.ui.R
@@ -44,6 +50,7 @@ import com.syconx.us2us.ui.components.SpinningGlyph
 import com.syconx.us2us.ui.components.U2Card
 import com.syconx.us2us.ui.components.U2GlassIconButton
 import com.syconx.us2us.ui.components.U2PrimaryButton
+import com.syconx.us2us.ui.env.ExternalActivityGuard
 import com.syconx.us2us.ui.env.KeepScreenAwakeForTransfer
 import com.syconx.us2us.ui.env.LocalExternalActivityGuard
 import com.syconx.us2us.ui.env.LocalFeatureScreens
@@ -65,6 +72,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import com.syconx.us2us.feature.settings.R as SettingsR
 
 /** Test tags of the transfer (the iOS accessibility identifiers). */
 object DeviceTransferTags {
@@ -75,6 +83,7 @@ object DeviceTransferTags {
     const val RECEIVE_BACK = "transfer.receive.back"
     const val RECEIVE_CODE = "transfer.receive.code"
     const val RECEIVE_FAILED = "transfer.receive.failed"
+    const val LOCAL_NETWORK = "transfer.localNetwork"
     const val RESTORE_CARD = "transfer.restore.card"
     const val RESTORE_START_OVER = "restore.action.startOver"
     const val STATUS_TITLE = "transfer.status.title"
@@ -94,6 +103,9 @@ class DeviceTransferSendModel(private val messenger: MessengerService, private v
         data class Sending(val fraction: Double) : Stage
         data object Done : Stage
         data class Failed(val failure: DeviceTransferFailure) : Stage
+
+        /** Android 17+: the local network is not allowed ([access] says whether Android still asks). */
+        data class NeedsLocalNetwork(val access: LocalNetworkAccess) : Stage
     }
 
     var stage by mutableStateOf<Stage>(Stage.Intro)
@@ -103,18 +115,43 @@ class DeviceTransferSendModel(private val messenger: MessengerService, private v
     var haptics: U2Haptics = U2Haptics.None
 
     private var sending: Job? = null
+    private var asking: Job? = null
 
     fun start() {
         stage = Stage.Code
     }
 
-    /** The right code was entered: on to the new phone's. Also “Yeniden dene”. */
-    fun scan() {
-        stage = Stage.Scanning
+    /** The right code was entered: on to the new phone's, once the local network is allowed. Also “Yeniden dene”. */
+    fun scan() = openScanner(ask = false)
+
+    /** “İzin ver”: Android's question once more, then the scanner. */
+    fun allowLocalNetwork() = openScanner(ask = true)
+
+    private fun openScanner(ask: Boolean) {
+        asking?.cancel()
+        // Allowed, as always before Android 17: straight on.
+        if (messenger.localNetworkAccess() == LocalNetworkAccess.Allowed) {
+            stage = Stage.Scanning
+            return
+        }
+        asking = scope.launch {
+            val blocked = messenger.localNetworkBlock(ask)
+            stage = if (blocked == null) Stage.Scanning else Stage.NeedsLocalNetwork(blocked)
+        }
+    }
+
+    /** Back in front (from the app's settings, say): the scanner, if the local network is allowed now. */
+    fun appReturned() {
+        if (stage !is Stage.NeedsLocalNetwork || asking?.isActive == true) return
+        val now = messenger.localNetworkAccess()
+        stage = if (now == LocalNetworkAccess.Allowed) Stage.Scanning else Stage.NeedsLocalNetwork(now)
     }
 
     /** The code page's or the scanner's way back. */
     fun backToIntro() {
+        // A late answer to the local network question does not bring the scanner up.
+        asking?.cancel()
+        asking = null
         stage = Stage.Intro
     }
 
@@ -141,6 +178,8 @@ class DeviceTransferSendModel(private val messenger: MessengerService, private v
     fun appLeft() {
         sending?.cancel()
         sending = null
+        asking?.cancel()
+        asking = null
         if (stage != Stage.Done) stage = Stage.Intro
     }
 }
@@ -160,6 +199,7 @@ internal fun DeviceTransferSendView(modifier: Modifier = Modifier) {
         val observer = LifecycleEventObserver { _, event ->
             // The camera permission's own activity in front is not leaving (a dialog over the app: only a home press stops it).
             if (event == Lifecycle.Event.ON_STOP && (!guard.isActive || guard.onlyDialogs)) vm.appLeft()
+            if (event == Lifecycle.Event.ON_START) vm.appReturned()
         }
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
@@ -167,7 +207,10 @@ internal fun DeviceTransferSendView(modifier: Modifier = Modifier) {
     val stage = vm.stage
     // Everything moves while the app is open: the screen stays on until it has.
     KeepScreenAwakeForTransfer(stage is DeviceTransferSendModel.Stage.Sending)
-    BackHandler(enabled = stage is DeviceTransferSendModel.Stage.Code || stage is DeviceTransferSendModel.Stage.Scanning || stage is DeviceTransferSendModel.Stage.Failed) {
+    BackHandler(
+        enabled = stage is DeviceTransferSendModel.Stage.Code || stage is DeviceTransferSendModel.Stage.Scanning ||
+            stage is DeviceTransferSendModel.Stage.Failed || stage is DeviceTransferSendModel.Stage.NeedsLocalNetwork,
+    ) {
         vm.backToIntro()
     }
 
@@ -214,6 +257,7 @@ internal fun DeviceTransferSendView(modifier: Modifier = Modifier) {
                 onAction = vm::scan,
                 tag = DeviceTransferTags.SEND_FAILED,
             )
+            is DeviceTransferSendModel.Stage.NeedsLocalNetwork -> DeviceTransferLocalNetwork(current.access, onAllow = vm::allowLocalNetwork)
         }
     }
 }
@@ -274,6 +318,44 @@ internal val DeviceTransferFailure.message: Int
         DeviceTransferFailure.NotPrepared -> R.string.settings_transfer_failed_notprepared
         DeviceTransferFailure.Interrupted -> R.string.settings_transfer_failed_interrupted
     }
+
+/**
+ * Android 17+: the phones talk directly over the local network, which Android has to allow on both.
+ * Asks by itself only the first time; after a refusal only on “İzin ver” ([ask]). What stands in the
+ * way, or `null` when the transfer may go on.
+ */
+internal suspend fun MessengerService.localNetworkBlock(ask: Boolean): LocalNetworkAccess? {
+    var access = localNetworkAccess()
+    if (access == LocalNetworkAccess.NotAsked || (ask && access == LocalNetworkAccess.Refused)) access = requestLocalNetworkAccess()
+    return access.takeIf { it != LocalNetworkAccess.Allowed }
+}
+
+/** Either side, while the local network is not allowed: why it is needed, and “İzin ver” or the way to the settings. */
+@Composable
+internal fun DeviceTransferLocalNetwork(access: LocalNetworkAccess, onAllow: () -> Unit) {
+    val context = LocalContext.current
+    val guard = LocalExternalActivityGuard.current
+    val inSettings = access == LocalNetworkAccess.InSettings
+    DeviceTransferStatus(
+        glyph = PhosphorGlyph.ShareNetwork,
+        title = stringResource(SettingsR.string.settings_android_transfer_localnetwork_title),
+        message = stringResource(
+            if (inSettings) SettingsR.string.settings_android_transfer_localnetwork_settings else SettingsR.string.settings_android_transfer_localnetwork_body,
+        ),
+        actionTitle = stringResource(
+            if (inSettings) SettingsR.string.settings_android_transfer_localnetwork_opensettings else SettingsR.string.settings_android_transfer_localnetwork_allow,
+        ),
+        onAction = if (inSettings) ({ openAppSettings(context, guard) }) else onAllow,
+        tag = DeviceTransferTags.LOCAL_NETWORK,
+    )
+}
+
+/** The app's page in the system settings (where a permission refused for good is allowed), under the app's guard. */
+private fun openAppSettings(context: Context, guard: ExternalActivityGuard) {
+    val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+    if (context !is android.app.Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    runCatching { guard.launching { context.startActivity(intent) } }
+}
 
 /** Numbered steps of either side. */
 @Composable

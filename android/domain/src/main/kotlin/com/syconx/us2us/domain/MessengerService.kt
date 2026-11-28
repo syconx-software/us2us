@@ -565,6 +565,15 @@ interface MessengerService {
      */
     suspend fun sendAccount(invitation: String, progress: (Double) -> Unit)
 
+    /** Android 17+: whether either side of a transfer may use the local network now. Asks nothing. */
+    fun localNetworkAccess(): LocalNetworkAccess = LocalNetworkAccess.Allowed
+
+    /**
+     * The system's question for the local network, while Android still asks it; then what
+     * [localNetworkAccess] says. Main thread.
+     */
+    suspend fun requestLocalNetworkAccess(): LocalNetworkAccess = LocalNetworkAccess.Allowed
+
     // MARK: Live wiring (defaults: the fixtures need none of it)
 
     /** How the old phone reads its device preferences for a direct transfer; they live outside the vault. */

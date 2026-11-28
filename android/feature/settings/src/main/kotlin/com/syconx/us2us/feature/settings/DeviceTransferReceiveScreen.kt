@@ -31,6 +31,7 @@ import com.syconx.us2us.domain.DeviceTransferDeliveryInfo
 import com.syconx.us2us.domain.DeviceTransferEvent
 import com.syconx.us2us.domain.DeviceTransferFailure
 import com.syconx.us2us.domain.DeviceTransferIncoming
+import com.syconx.us2us.domain.LocalNetworkAccess
 import com.syconx.us2us.domain.MessengerException
 import com.syconx.us2us.domain.MessengerService
 import com.syconx.us2us.ui.R
@@ -79,6 +80,9 @@ class DeviceTransferReceiveModel(
         data class Receiving(val fraction: Double) : Stage
         data class Delivered(val delivery: DeviceTransferDeliveryInfo) : Stage
         data class Failed(val failure: DeviceTransferFailure) : Stage
+
+        /** Android 17+: the local network is not allowed ([access] says whether Android still asks). */
+        data class NeedsLocalNetwork(val access: LocalNetworkAccess) : Stage
     }
 
     var stage by mutableStateOf<Stage>(Stage.Preparing)
@@ -91,10 +95,20 @@ class DeviceTransferReceiveModel(
     private var waiting: Job? = null
     private var expiry: Job? = null
 
-    fun start() {
+    fun start() = open(ask = false)
+
+    /** “İzin ver”: Android's question once more, then the code. */
+    fun allowLocalNetwork() = open(ask = true)
+
+    private fun open(ask: Boolean) {
         stop()
         stage = Stage.Preparing
         waiting = scope.launch {
+            // Nothing listens before the local network is allowed: no phone could reach this one.
+            messenger.localNetworkBlock(ask)?.let {
+                stage = Stage.NeedsLocalNetwork(it)
+                return@launch
+            }
             val opened = try {
                 messenger.startReceivingAccount()
             } catch (cancelled: CancellationException) {
@@ -237,6 +251,7 @@ internal fun DeviceTransferReceiveView(onCancel: () -> Unit, onFinished: () -> U
                 onAction = vm::start,
                 tag = DeviceTransferTags.RECEIVE_FAILED,
             )
+            is DeviceTransferReceiveModel.Stage.NeedsLocalNetwork -> DeviceTransferLocalNetwork(current.access, onAllow = vm::allowLocalNetwork)
         }
     }
 }

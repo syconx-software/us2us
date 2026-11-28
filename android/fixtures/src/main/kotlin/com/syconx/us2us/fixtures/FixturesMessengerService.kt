@@ -5,6 +5,7 @@ import com.syconx.us2us.domain.DeviceTransferDeliveryInfo
 import com.syconx.us2us.domain.DeviceTransferEvent
 import com.syconx.us2us.domain.DeviceTransferFailure
 import com.syconx.us2us.domain.DeviceTransferIncoming
+import com.syconx.us2us.domain.LocalNetworkAccess
 import com.syconx.us2us.core.vault.BackupFile
 import com.syconx.us2us.core.vault.BootClock
 import com.syconx.us2us.core.vault.UnlockAttemptPolicy
@@ -1284,6 +1285,30 @@ class FixturesMessengerService(
     /** What the old phone offers does not fit on the new one (tests). */
     @Volatile
     var transferDoesNotFit: Boolean = false
+
+    /** Android 17+: whether the transfer may use the local network (tests); allowed by default. */
+    @Volatile
+    var localNetwork: LocalNetworkAccess = LocalNetworkAccess.Allowed
+
+    /** What the system's question for the local network comes to (tests). */
+    @Volatile
+    var localNetworkAnswer: LocalNetworkAccess = LocalNetworkAccess.Allowed
+
+    /** How often the system's question came up (tests). */
+    @Volatile
+    var localNetworkQuestions: Int = 0
+        private set
+
+    override fun localNetworkAccess(): LocalNetworkAccess = localNetwork
+
+    override suspend fun requestLocalNetworkAccess(): LocalNetworkAccess {
+        // Android asks only while it is undecided or was refused once.
+        if (localNetwork == LocalNetworkAccess.NotAsked || localNetwork == LocalNetworkAccess.Refused) {
+            localNetworkQuestions += 1
+            localNetwork = localNetworkAnswer
+        }
+        return localNetwork
+    }
 
     override fun isAccountInvitation(text: String): Boolean = DeviceTransferInvite.parse(text) != null
 

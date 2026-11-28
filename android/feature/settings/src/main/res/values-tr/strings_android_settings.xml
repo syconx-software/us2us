@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_android_transfer_localnetwork_title">Yerel ağa izin ver</string>
+    <string name="settings_android_transfer_localnetwork_body">Hesabını taşımak için iki telefon aynı Wi-Fi üzerinden doğrudan konuşur; sunucuya hiçbir şey gitmez. Bunun için Android, us2us’ın yerel ağı kullanıp kullanamayacağını sorar.</string>
+    <string name="settings_android_transfer_localnetwork_settings">us2us yerel ağı kullanamıyor, bu yüzden iki telefon birbirine ulaşamaz. Uygulama ayarlarında İzinler bölümünden izin ver, sonra geri dön.</string>
+    <string name="settings_android_transfer_localnetwork_allow">İzin ver</string>
+    <string name="settings_android_transfer_localnetwork_opensettings">Ayarlar’ı aç</string>
+</resources>

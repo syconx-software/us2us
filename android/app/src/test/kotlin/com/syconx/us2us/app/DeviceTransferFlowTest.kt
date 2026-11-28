@@ -17,6 +17,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.syconx.us2us.domain.BackupOpenResult
 import com.syconx.us2us.domain.DesignClock
 import com.syconx.us2us.domain.DeviceTransferFailure
+import com.syconx.us2us.domain.LocalNetworkAccess
 import com.syconx.us2us.domain.MessengerService
 import com.syconx.us2us.domain.design.DesignFixtures
 import com.syconx.us2us.domain.harness.HarnessPlan
@@ -40,6 +41,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -278,6 +280,36 @@ class DeviceTransferFlowTest {
         typeCode(DesignFixtures.DEMO_SECRET_CODE)
         readTheNewPhonesCode()
         settleUntilShown(DeviceTransferTags.SEND_FAILED)
+    }
+
+    @Test
+    fun theNewPhoneThatMayNotUseTheLocalNetworkSaysWhyAndAsksOnAllow() {
+        show(StartScreen.Welcome) {
+            localNetwork = LocalNetworkAccess.Refused
+            localNetworkAnswer = LocalNetworkAccess.Allowed
+        }
+        tap(OnboardingTags.TRANSFER)
+        settleUntilShown(DeviceTransferTags.LOCAL_NETWORK)
+        assertFalse("no code nobody could reach", shows(DeviceTransferTags.RECEIVE_CODE))
+        tap(DeviceTransferTags.ACTION)
+        settleUntilShown(DeviceTransferTags.RECEIVE_CODE)
+        assertEquals(1, service.localNetworkQuestions)
+    }
+
+    @Test
+    fun anOldPhoneRefusedForGoodPointsToTheSettings() {
+        show(StartScreen.Chats, listOf(AppRoute.Settings, AppRoute.Page(SettingsPage.TransferSend))) {
+            localNetwork = LocalNetworkAccess.InSettings
+        }
+        tap(DeviceTransferTags.SEND_CONTINUE)
+        typeCode(DesignFixtures.DEMO_SECRET_CODE)
+        settleUntilShown(DeviceTransferTags.LOCAL_NETWORK)
+        assertFalse("no scanner before the phones can reach each other", shows(VerificationTags.SCAN_SCREEN))
+        tap(DeviceTransferTags.ACTION)
+        settle()
+        val opened = shadowOf(ApplicationProvider.getApplicationContext<android.app.Application>()).nextStartedActivity
+        assertEquals(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, opened?.action)
+        assertEquals(0, service.localNetworkQuestions)
     }
 
     @Test
