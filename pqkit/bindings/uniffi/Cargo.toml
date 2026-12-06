@@ -1,0 +1,20 @@
+[package]
+name = "pqkit-uniffi"
+version = "0.1.0"
+description = "pqkit for Swift (iOS, macOS) and Kotlin (Android): the bindings UniFFI generates"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "pqkit_uniffi"
+# staticlib for Apple (inside an XCFramework), cdylib for Android and for generating the bindings, lib for Rust tests.
+crate-type = ["lib", "staticlib", "cdylib"]
+
+[dependencies]
+pqkit = { version = "0.1.0", path = "../.." }
+# Generates the Swift and Kotlin bindings from the exported items (MPL-2.0, used unmodified). The same version as
+# us2us Drive.
+uniffi = "0.32"
+zeroize = "1"

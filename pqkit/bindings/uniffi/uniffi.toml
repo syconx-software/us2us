@@ -1,0 +1,9 @@
+# Names the generated bindings carry (scripts/build.sh).
+[bindings.swift]
+module_name = "PqKit"
+ffi_module_name = "PqKitFFI"
+ffi_module_filename = "PqKitFFI"
+
+[bindings.kotlin]
+package_name = "com.syconx.pqkit"
+cdylib_name = "pqkit_uniffi"

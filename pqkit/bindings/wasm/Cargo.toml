@@ -1,0 +1,21 @@
+[package]
+name = "pqkit-wasm"
+version = "0.1.0"
+description = "pqkit for JavaScript (the Electron main process, Node): the WebAssembly module and its TypeScript types"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+# cdylib is the .wasm module; rlib for Rust tests.
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+pqkit = { version = "0.1.0", path = "../.." }
+# The JavaScript glue and TypeScript types (MIT/Apache-2.0). scripts/build.sh checks that wasm-bindgen-cli is the
+# same version, which wasm-bindgen requires.
+wasm-bindgen = "=0.2.130"
+# Uint8Array, so secrets are copied out to JavaScript and then wiped in WebAssembly memory.
+js-sys = "0.3.107"
+zeroize = "1"

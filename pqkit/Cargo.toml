@@ -1,0 +1,40 @@
+[package]
+name = "pqkit"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.87"
+description = "Post-quantum public-key encryption shared by the us2us apps: HPKE (RFC 9180) with the X-Wing hybrid KEM"
+license = "MIT OR Apache-2.0"
+publish = false
+
+# The apps link pqkit through its binding crates (bindings/): UniFFI for Swift and Kotlin, wasm-bindgen for Node.
+# scripts/build.sh builds all of them into dist/.
+[workspace]
+members = [".", "bindings/uniffi", "bindings/uniffi-bindgen", "bindings/wasm"]
+
+[workspace.package]
+edition = "2021"
+rust-version = "1.87"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[dependencies]
+# HPKE (RFC 9180) with the X-Wing hybrid KEM (X25519 + ML-KEM-768, HPKE KEM ID 0x647a), HKDF-SHA256 and
+# ChaCha20-Poly1305: the suite and the exact versions us2us Drive ships, so both read each other's values. The
+# crates are pre-1.0, so the versions are pinned here as well as in Cargo.lock; a change is a deliberate review.
+# hpke exports X-Wing only with both "mlkem" and "x25519" (the same features as Drive).
+hpke = { version = "=0.15.1", default-features = false, features = ["alloc", "x25519", "mlkem", "chacha", "hkdfsha2", "getrandom"] }
+# Named to turn on wiping of X-Wing private keys when dropped (hpke does not enable it), and to pin the version.
+x-wing = { version = "=0.1.1", default-features = false, features = ["zeroize"] }
+# Named only to pin the ML-KEM-768 implementation under X-Wing.
+ml-kem = { version = "=0.3.4", default-features = false }
+getrandom = "0.4"
+zeroize = "1"
+
+# In WebAssembly the random source is crypto.getRandomValues (Node and browsers).
+[target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
+getrandom = { version = "0.4", features = ["wasm_js"] }
+
+[profile.release]
+lto = true
+codegen-units = 1
