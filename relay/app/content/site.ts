@@ -255,11 +255,12 @@ export const site: Record<Locale, SiteText> = {
       title: 'us2us · Araya kimse giremez',
       description: 'us2us iki kişi arasında kurulan özel bir hat. Telefon numarası istemez, bildirim göndermez; istersen sessiz kalan sohbetleri iz bırakmadan siler.',
       hero: {
-        badge: 'Uçtan uca şifreli mesajlaşma',
+        badge: 'Kuantum sonrası, uçtan uca şifreli mesajlaşma',
         kicker: 'İki uç. Bir hat.',
         headline: 'Araya kimse giremez.',
         intro: 'us2us iki kişi arasında kurulan özel bir hat. Telefon numarası istemez, bildirim göndermez; istersen sessiz kalan sohbetleri iz bırakmadan siler.',
         facts: [
+          { icon: 'shield-check', text: 'Kuantum sonrası şifreleme' },
           { icon: 'phone-slash', text: 'Telefon numarası yok' },
           { icon: 'bell-slash', text: 'Push bildirimi yok' },
           { icon: 'password', text: 'Gizli kodla kilitli' },
@@ -311,6 +312,7 @@ export const site: Record<Locale, SiteText> = {
         eyebrow: 'Gizlilik',
         title: 'Az iz bırakır. Kontrol sende kalır.',
         items: [
+          { icon: 'shield-check', title: 'Kuantum sonrası şifreleme', body: 'Mesajların libsignal’in PQXDH’si ve üçlü ratchet’iyle (ML-KEM + X25519) kilitlenir. Bugün kaydedilip yarın bir kuantum bilgisayarla çözülme girişimine karşı da korunur. Bu koruma mesajların içeriği içindir, zarftaki gönderen bilgisi için değil.' },
           { icon: 'timer', title: 'Süreli mesajlar', body: 'Süre dolunca mesaj iki taraftan da silinir.' },
           { icon: 'eye-closed', title: 'Tek görüntülemelik medya', body: 'Fotoğraf ve video bir kez açılır, sonra kaybolur.' },
           { icon: 'trash', title: 'Herkesten sil', body: 'Gönderdiğin mesajı karşı uçtan da kaldır.' },
@@ -588,11 +590,12 @@ export const site: Record<Locale, SiteText> = {
       title: 'us2us · No one gets in between',
       description: 'us2us is a private line between two people. It never asks for your phone number, sends no notifications, and, if you want, erases quiet conversations without a trace.',
       hero: {
-        badge: 'End-to-end encrypted messaging',
+        badge: 'Post-quantum, end-to-end encrypted messaging',
         kicker: 'Two ends. One line.',
         headline: 'No one gets in between.',
         intro: 'us2us is a private line between two people. It never asks for your phone number, sends no notifications, and, if you want, erases quiet conversations without a trace.',
         facts: [
+          { icon: 'shield-check', text: 'Post-quantum encryption' },
           { icon: 'phone-slash', text: 'No phone number' },
           { icon: 'bell-slash', text: 'No push notifications' },
           { icon: 'password', text: 'Locked with a secret code' },
@@ -644,6 +647,7 @@ export const site: Record<Locale, SiteText> = {
         eyebrow: 'Privacy',
         title: 'Fewer traces. You stay in control.',
         items: [
+          { icon: 'shield-check', title: 'Post-quantum encryption', body: 'Your messages are locked with libsignal’s PQXDH and triple ratchet (ML-KEM + X25519). They stay protected against “record now, decrypt later with a quantum computer”. This protection covers message content, not the sender details on the envelope.' },
           { icon: 'timer', title: 'Disappearing messages', body: 'When the timer runs out, the message is gone on both sides.' },
           { icon: 'eye-closed', title: 'View-once media', body: 'Photos and videos open once, then disappear.' },
           { icon: 'trash', title: 'Delete for everyone', body: 'Remove a message you sent from their end too.' },
