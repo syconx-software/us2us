@@ -1,0 +1,67 @@
+diff --git a/dist/shared/crossws.CipVM6lf.mjs b/dist/shared/crossws.CipVM6lf.mjs
+index f6bd238aae00b848765c5ba233dbe57bb5a8d83c..d09a669f7091129578f304d27fe056abd6be648b 100644
+--- a/dist/shared/crossws.CipVM6lf.mjs
++++ b/dist/shared/crossws.CipVM6lf.mjs
+@@ -2870,6 +2870,7 @@ function requireWebsocket () {
+ 	    } else {
+ 	      this._autoPong = options.autoPong;
+ 	      this._isServer = true;
++	      initAutoPongs(this, options);
+ 	    }
+ 	  }
+ 
+@@ -3454,6 +3455,7 @@ function requireWebsocket () {
+ 	  };
+ 
+ 	  websocket._autoPong = opts.autoPong;
++	  initAutoPongs(websocket, opts);
+ 
+ 	  if (!protocolVersions.includes(opts.protocolVersion)) {
+ 	    throw new RangeError(
+@@ -4007,10 +4009,37 @@ function requireWebsocket () {
+ 	 * @param {Buffer} data The data included in the ping frame
+ 	 * @private
+ 	 */
++	/**
++	 * Sets up the count of automatic pongs not yet written (ws 8.23.0). A peer that
++	 * pings without reading is dropped once `maxPendingAutoPongs` are pending (0 = no limit).
++	 *
++	 * @param {WebSocket} websocket The WebSocket instance
++	 * @param {Object} options The options it was created with
++	 * @private
++	 */
++	function initAutoPongs(websocket, options) {
++	  websocket._pendingAutoPongs = 0;
++	  websocket._maxPendingAutoPongs =
++	    options.maxPendingAutoPongs === undefined ? 60 : options.maxPendingAutoPongs | 0;
++	  websocket._autoPongComplete = () => {
++	    websocket._pendingAutoPongs--;
++	  };
++	}
++
+ 	function receiverOnPing(data) {
+ 	  const websocket = this[kWebSocket];
+ 
+-	  if (websocket._autoPong) websocket.pong(data, !this._isServer, NOOP);
++	  if (websocket._autoPong && websocket.readyState === WebSocket.OPEN) {
++	    if (
++	      websocket._maxPendingAutoPongs > 0 &&
++	      websocket._pendingAutoPongs >= websocket._maxPendingAutoPongs
++	    ) {
++	      websocket.terminate();
++	    } else {
++	      websocket._pendingAutoPongs++;
++	      websocket.pong(data, !this._isServer, websocket._autoPongComplete);
++	    }
++	  }
+ 	  websocket.emit('ping', data);
+ 	}
+ 
+@@ -4488,6 +4517,7 @@ function requireWebsocketServer () {
+ 	    options = {
+ 	      allowSynchronousEvents: true,
+ 	      autoPong: true,
++	      maxPendingAutoPongs: 60,
+ 	      maxPayload: 100 * 1024 * 1024,
+ 	      skipUTF8Validation: false,
+ 	      perMessageDeflate: false,

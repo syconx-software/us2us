@@ -18,13 +18,18 @@ overrides:
   terser@<5.51.3: 5.51.4
   '@mapbox/node-pre-gyp>tar@<8.0.2': 8.1.3
 
+patchedDependencies:
+  crossws@0.3.5:
+    hash: 8008494149ded21e984d56e8c5598accdfdaa5bf78b0c09a5760341de10a4b89
+    path: patches/crossws@0.3.5.patch
+
 importers:
 
   .:
     dependencies:
       crossws:
         specifier: 0.3.5
-        version: 0.3.5
+        version: 0.3.5(patch_hash=8008494149ded21e984d56e8c5598accdfdaa5bf78b0c09a5760341de10a4b89)
       drizzle-orm:
         specifier: 0.45.3
         version: 0.45.3(mysql2@3.24.5(@types/node@24.19.1))
@@ -5029,7 +5034,7 @@ snapshots:
       shebang-command: 2.0.0
       which: 2.0.2
 
-  crossws@0.3.5:
+  crossws@0.3.5(patch_hash=8008494149ded21e984d56e8c5598accdfdaa5bf78b0c09a5760341de10a4b89):
     dependencies:
       uncrypto: 0.1.3
 
@@ -5337,7 +5342,7 @@ snapshots:
   h3@1.15.11:
     dependencies:
       cookie-es: 1.2.3
-      crossws: 0.3.5
+      crossws: 0.3.5(patch_hash=8008494149ded21e984d56e8c5598accdfdaa5bf78b0c09a5760341de10a4b89)
       defu: 6.1.7
       destr: 2.0.5
       iron-webcrypto: 1.2.1
@@ -5700,7 +5705,7 @@ snapshots:
       consola: 3.4.2
       cookie-es: 2.0.1
       croner: 10.0.1
-      crossws: 0.3.5
+      crossws: 0.3.5(patch_hash=8008494149ded21e984d56e8c5598accdfdaa5bf78b0c09a5760341de10a4b89)
       db0: 0.3.4(drizzle-orm@0.45.3(mysql2@3.24.5(@types/node@24.19.1)))(mysql2@3.24.5(@types/node@24.19.1))
       defu: 6.1.7
       destr: 2.0.5

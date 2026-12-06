@@ -59,6 +59,9 @@
         "GHSA-86w9-cpqp-85rv",
         "GHSA-gcqx-w48m-w2h4"
       ]
+    },
+    "patchedDependencies": {
+      "crossws@0.3.5": "patches/crossws@0.3.5.patch"
     }
   }
 }

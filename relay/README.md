@@ -393,6 +393,14 @@ and that our use cannot trigger:
 
 Ignore an advisory only by its id, after checking that it cannot be
 triggered here, and add a row to this table; never lower `--audit-level`.
+
+`pnpm.patchedDependencies` fixes code that `pnpm audit` cannot see, because
+it is bundled inside another package:
+
+| Patch | Advisory | What it changes | Remove when |
+|---|---|---|---|
+| `patches/crossws@0.3.5.patch` | GHSA-37g9-w4hg-h9qr (ws < 8.23.0) | crossws 0.3.5 bundles its own copy of ws, which serves the relay's WebSockets in `.output/server`. A peer that sends pings without reading made it queue pongs until memory ran out. The patch backports ws 8.23.0's limit: after 60 pongs not yet written, the peer is dropped. Pings are still answered (Android's OkHttp sends them); `test/integration/websocket-pings.test.ts` covers both | h3 and nitropack depend on a crossws whose bundled ws is ≥ 8.23.0 |
+
 After changing these settings run `pnpm install` and commit `package.json`
 and `pnpm-lock.yaml` together: the deploy installs with `--frozen-lockfile`.
 pnpm 10 reads them from `package.json`; a pnpm version that reads them only
