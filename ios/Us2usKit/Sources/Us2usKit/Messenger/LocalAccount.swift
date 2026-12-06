@@ -36,11 +36,18 @@ public struct LocalAccount: Sendable, Equatable, Codable {
     /// write whose outcome is unknown): ``Messenger/syncAvatarRecord()``
     /// brings it in line.
     public var avatarRecordPending: Bool
+    /// The secret of the envelope key that opens sealed envelope v2
+    /// (PROTOCOL.md §6.5): kept with the identity key, in the backup and in a
+    /// direct transfer. `nil` until a client that can open v2 makes one
+    /// (``Messenger/Configuration/envelopeKem``); accounts saved before it
+    /// existed decode it as `nil`, and older builds ignore it.
+    public var envelopeSeed: EnvelopeSeed?
 
     public init(
         accountId: AccountId, authToken: Data, username: NormalizedUsername, accessKey: Data,
         pendingSetup: PendingRelaySetup = [], pendingAuthToken: Data? = nil, profileAvatar: Data? = nil,
-        avatarSearchOff: Bool = false, avatarVersion: UInt64 = 0, avatarRecordPending: Bool = false
+        avatarSearchOff: Bool = false, avatarVersion: UInt64 = 0, avatarRecordPending: Bool = false,
+        envelopeSeed: EnvelopeSeed? = nil
     ) {
         self.accountId = accountId
         self.authToken = authToken
@@ -52,6 +59,7 @@ public struct LocalAccount: Sendable, Equatable, Codable {
         self.avatarSearchOff = avatarSearchOff
         self.avatarVersion = avatarVersion
         self.avatarRecordPending = avatarRecordPending
+        self.envelopeSeed = envelopeSeed
     }
 
     /// The own profile picture; the initial letter without one.
@@ -59,7 +67,7 @@ public struct LocalAccount: Sendable, Equatable, Codable {
 
     private enum CodingKeys: String, CodingKey {
         case accountId, authToken, username, accessKey, pendingSetup, pendingAuthToken
-        case profileAvatar, avatarSearchOff, avatarVersion, avatarRecordPending
+        case profileAvatar, avatarSearchOff, avatarVersion, avatarRecordPending, envelopeSeed
     }
 
     /// Accounts saved before a field existed decode it with its default.
@@ -75,6 +83,9 @@ public struct LocalAccount: Sendable, Equatable, Codable {
         avatarSearchOff = try container.decodeIfPresent(Bool.self, forKey: .avatarSearchOff) ?? false
         avatarVersion = try container.decodeIfPresent(UInt64.self, forKey: .avatarVersion) ?? 0
         avatarRecordPending = try container.decodeIfPresent(Bool.self, forKey: .avatarRecordPending) ?? false
+        // A seed that does not decode never makes the account unreadable: the
+        // messenger then makes and stores a new one (§6.5).
+        envelopeSeed = try? container.decodeIfPresent(EnvelopeSeed.self, forKey: .envelopeSeed)
     }
 
     var credentials: RelayCredentials {

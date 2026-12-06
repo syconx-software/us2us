@@ -7,7 +7,8 @@ import { useRelay } from '../../../relay'
 /**
  * §4.5 Upload/replace pre-keys. One-time keys are appended (known key ids are
  * ignored, at most 200 per kind are kept); signed and last-resort keys
- * replace the previous ones; `replaceAll` first deletes all one-time keys.
+ * replace the previous ones; `replaceAll` first deletes all one-time keys
+ * and the envelope key record.
  */
 export default defineApiRoute({
   PUT: async (event) => {

@@ -14,6 +14,11 @@ import java.io.File
 class SwiftVectorsTest {
     private val directory = VectorFile.directory("swift")
 
+    private companion object {
+        /** Sealed envelope v2 needs pqkit, which only :runtime loads; its tests verify these files. */
+        val VERIFIED_ELSEWHERE = setOf("sealed-v2")
+    }
+
     @TestFactory
     fun `swift vectors verify against the Kotlin implementation`(): List<DynamicTest> =
         VectorVerifier.categories.map { category ->
@@ -39,7 +44,7 @@ class SwiftVectorsTest {
         val files = directory.listFiles { f -> f.extension == "json" }.orEmpty()
         return files.map { file ->
             DynamicTest.dynamicTest("swift/${file.name} is a known category") {
-                assertTrue(file.nameWithoutExtension in VectorVerifier.categories, "unknown category file ${file.name}")
+                assertTrue(file.nameWithoutExtension in VectorVerifier.categories + VERIFIED_ELSEWHERE, "unknown category file ${file.name}")
             }
         }
     }

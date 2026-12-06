@@ -19,6 +19,8 @@ final class FakeRelay: Sendable {
         var kyberOneTime: [SignedPreKeyEntity] = []
         var accessKeyHash: Data?
         var mailbox: [RelayEnvelope] = []
+        /// §4.5: the signed envelope key record, served as published.
+        var envelopeKey: EnvelopeKeyEntity?
     }
 
     private struct State {
@@ -38,6 +40,11 @@ final class FakeRelay: Sendable {
         var avatars: [AccountId: AvatarState] = [:]
         /// `false`: a relay that predates avatar records (their paths are 404).
         var avatarsSupported = true
+        /// `false`: a relay from before envelope keys (§4.5): no `envelopeKey`
+        /// field, and `PUT /v1/keys/envelope` is unknown (404).
+        var envelopeKeysSupported = true
+        /// Every envelope sent to an account, stored or ephemeral, in order.
+        var sentEnvelopes: [(to: AccountId, envelope: Data)] = []
     }
 
     struct AvatarState: Equatable {
@@ -110,6 +117,24 @@ final class FakeRelay: Sendable {
     /// Turns the relay into one without avatar records (`404` on their paths).
     func disableAvatars() {
         state.withLock { $0.avatarsSupported = false }
+    }
+
+    /// Turns the relay into one from before envelope keys (§4.5).
+    func disableEnvelopeKeys() {
+        state.withLock { $0.envelopeKeysSupported = false }
+    }
+
+    /// The envelope key record the relay serves for `id`, or `nil`.
+    func envelopeKey(_ id: AccountId) -> EnvelopeKeyEntity? { state.withLock { $0.accounts[id]?.envelopeKey } }
+
+    /// Replaces what the relay serves as `id`'s envelope key (a relay that lies, or lost it).
+    func serveEnvelopeKey(_ record: EnvelopeKeyEntity?, for id: AccountId) {
+        update(id) { $0.envelopeKey = record }
+    }
+
+    /// The version bytes (§6.1, §6.5) of the envelopes sent to `id`, in order.
+    func envelopeVersions(to id: AccountId) -> [Int] {
+        state.withLock { $0.sentEnvelopes.filter { $0.to == id }.map { $0.envelope.first.map(Int.init) ?? -1 } }
     }
 
     /// Requests to the avatar paths so far.
@@ -273,17 +298,26 @@ final class FakeRelay: Sendable {
             guard let id = AccountId(string: captured[0]), let account = account(id) else {
                 return error(404, "not_found")
             }
-            return json(200, ["accountId": id.string, "identityKey": account.identityKey.base64URLEncodedString()])
+            return json(
+                200,
+                withEnvelopeKey(
+                    of: account, ["accountId": id.string, "identityKey": account.identityKey.base64URLEncodedString()]))
         }
         if let captured = route.match("GET", "directory/*") {
             guard let hash = Data(base64URLEncoded: captured[0]),
                 let account = state.withLock({ $0.accounts.values.first { $0.usernameHash == hash } })
             else { return error(404, "not_found") }
             return json(
-                200, ["accountId": account.id.string, "identityKey": account.identityKey.base64URLEncodedString()])
+                200,
+                withEnvelopeKey(
+                    of: account,
+                    ["accountId": account.id.string, "identityKey": account.identityKey.base64URLEncodedString()]))
         }
         if route.match("PUT", "keys") != nil {
             return uploadKeys(request, for: me)
+        }
+        if route.match("PUT", "keys/envelope") != nil, state.withLock({ $0.envelopeKeysSupported }) {
+            return publishEnvelopeKey(request, for: me)
         }
         if route.match("GET", "keys/status") != nil {
             let account = self.account(me)!
@@ -382,6 +416,8 @@ final class FakeRelay: Sendable {
             if upload.replaceAll == true {
                 account.oneTime = []
                 account.kyberOneTime = []
+                // A restore clears the envelope key: the restoring app publishes its own (§4.5).
+                account.envelopeKey = nil
             }
             if let signed = upload.signedPreKey { account.signedPreKey = signed }
             if let lastResort = upload.kyberLastResortKey { account.kyberLastResort = lastResort }
@@ -405,7 +441,8 @@ final class FakeRelay: Sendable {
             state.accounts[id] = account
             return PreKeyBundleResponse(
                 accountId: id, deviceId: 1, registrationId: account.registrationId, identityKey: account.identityKey,
-                signedPreKey: account.signedPreKey, kyberPreKey: kyber, oneTimePreKey: oneTime)
+                signedPreKey: account.signedPreKey, kyberPreKey: kyber, oneTimePreKey: oneTime,
+                envelopeKey: state.envelopeKeysSupported ? account.envelopeKey : nil)
         }
         guard let bundle else { return error(404, "not_found") }
         return encoded(200, bundle)
@@ -421,6 +458,7 @@ final class FakeRelay: Sendable {
         guard let recipient = AccountId(string: recipient), let account = account(recipient) else {
             return error(404, "not_found")
         }
+        state.withLock { $0.sentEnvelopes.append((recipient, request.body)) }
         let id = SecureRandom.bytes(16).base64URLEncodedString()
         let timestamp = state.withLock { state -> Int64 in
             state.clock += 1
@@ -466,6 +504,7 @@ final class FakeRelay: Sendable {
             (1...200).contains(batch.messages.count), batch.messages.allSatisfy({ $0.envelope.count <= 4096 })
         else { return error(400, "bad_request") }
         for message in batch.messages {
+            state.withLock { $0.sentEnvelopes.append((message.to, message.envelope)) }
             guard let hash = account(message.to)?.accessKeyHash,
                 ConstantTime.equals(message.accessKey.sha256Digest, hash)
             else { continue }
@@ -480,6 +519,30 @@ final class FakeRelay: Sendable {
                 to: message.to)
         }
         return json(202, [:])
+    }
+
+    /// §4.5: sizes only; the relay never checks the signature.
+    private func publishEnvelopeKey(_ request: RecordedRequest, for me: AccountId) -> Reply {
+        guard let record = try? JSONDecoder.relay.decode(EnvelopeKeyEntity.self, from: request.body),
+            record.publicKey.count == 1216, record.signature.count == 64,
+            (1...9_007_199_254_740_991).contains(record.createdAt)
+        else { return error(400, "bad_request") }
+        update(me) { $0.envelopeKey = record }
+        return (204, [:], Data())
+    }
+
+    /// `object` with the account's `envelopeKey` (`null` when none), unless the relay predates them.
+    private func withEnvelopeKey(of account: Account, _ object: [String: Any]) -> [String: Any] {
+        guard state.withLock({ $0.envelopeKeysSupported }) else { return object }
+        var object = object
+        object["envelopeKey"] =
+            account.envelopeKey.map {
+                [
+                    "publicKey": $0.publicKey.base64URLEncodedString(), "createdAt": $0.createdAt,
+                    "signature": $0.signature.base64URLEncodedString(),
+                ] as [String: Any]
+            } ?? NSNull()
+        return object
     }
 
     private func deliverLive(_ envelope: RelayEnvelope, to recipient: AccountId) {

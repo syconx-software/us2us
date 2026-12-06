@@ -95,8 +95,9 @@ zarfın hangi hesaba gittiğini, zarfın boyutunu ve zamanını görebilir; bunl
 kaydetmiyoruz, ama bu konuda bize güvenmen gerekir. Biriyle ilk kez
 yazıştığında onun anahtarı sunucudan gelir; güvenlik numaralarınızı
 karşılaştırana kadar araya kimsenin girmediğinden tam emin olamazsın.
-Kuantum sonrası koruma mesaj içeriği içindir, zarftaki gönderen bilgisi için
-değil. Telefonunda casus yazılım varsa ya da karşındaki ekranın fotoğrafını
+Kuantum sonrası koruma mesaj içeriği içindir; zarftaki gönderen bilgisini
+ise yalnızca iki taraf da zarf v2'yi destekleyen bir sürüm kullanıyorsa
+kapsar. Telefonunda casus yazılım varsa ya da karşındaki ekranın fotoğrafını
 çekerse hiçbir uygulama seni koruyamaz; us2us da. Neyin görülüp neyin
 görülmediğinin eksiksiz listesi [docs/PROTOCOL.md §9](docs/PROTOCOL.md) içinde.
 
@@ -126,6 +127,7 @@ Play sürümleri yolda. Bildirinin tamamı ve kaynakları:
 | `android/` | Android uygulaması (Jetpack Compose) ve Kotlin protokol çekirdeği |
 | `relay/` | Kör aktarıcı sunucu ve `us2us.app` web sitesi (Nuxt, MySQL) |
 | `spec/` | Ortak içerik şeması, iki platformun birbirini doğruladığı test vektörleri |
+| `pqkit/` | Kuantum sonrası şifreleme kütüphanesi (Rust, X-Wing HPKE): mühürlü zarf v2 |
 | `docs/` | Protokol (`PROTOCOL.md`), mimari (`ARCHITECTURE.md`), davet bağlantıları |
 | `scripts/` | Uçtan uca birlikte çalışma testi ve sunucu dağıtım betiği |
 
@@ -146,6 +148,12 @@ uygulama eleştiriyle büyüyecek.
 us2us, [GNU Affero Genel Kamu Lisansı v3.0](LICENSE) ile lisanslanmıştır:
 us2us'ı değiştirip bir ağ üzerinden sunan herkes, değişikliklerini de
 paylaşmak zorundadır. © 2026 SyconX
+
+`pqkit/` bu lisansın dışındadır: MIT veya Apache-2.0 ile lisanslanmıştır.
+Uygulamalar onu ve içerdiği üçüncü taraf kütüphaneleri (BSD-3-Clause:
+curve25519-dalek, x25519-dalek, subtle; MPL-2.0: UniFFI çalışma zamanı;
+Android'de Apache-2.0: JNA) değiştirmeden kullanır; lisans metinleri
+uygulamanın Hakkında ekranındadır.
 
 ---
 
@@ -240,7 +248,8 @@ IP address, which account an envelope is addressed to, and its size and
 timing; we do not log them, but you have to trust us on that. The first time
 you write to someone their key comes from the server; until you compare safety
 numbers you cannot be fully sure no one is in between. The post-quantum
-protection covers message content, not the sender on the envelope. If your
+protection covers message content, and the sender on the envelope only when
+both sides run a version with envelope v2. If your
 phone carries spyware, or the other person photographs the screen, no app can
 protect you; us2us included. The complete list of what is and is not visible is
 in [docs/PROTOCOL.md §9](docs/PROTOCOL.md).
@@ -271,6 +280,7 @@ Google Play releases are on their way. The full essay and its sources:
 | `android/` | The Android app (Jetpack Compose) and the Kotlin protocol core |
 | `relay/` | The blind relay and the `us2us.app` website (Nuxt, MySQL) |
 | `spec/` | Shared content schema and the test vectors both platforms check each other with |
+| `pqkit/` | Post-quantum encryption library (Rust, X-Wing HPKE): sealed envelope v2 |
 | `docs/` | The protocol (`PROTOCOL.md`), architecture (`ARCHITECTURE.md`), invite links |
 | `scripts/` | End-to-end interoperability test and the relay deployment script |
 
@@ -291,3 +301,8 @@ will grow through criticism.
 us2us is licensed under the [GNU Affero General Public License v3.0](LICENSE):
 anyone who modifies us2us and offers it over a network must share their
 changes too. © 2026 SyconX
+
+`pqkit/` is not covered by that license: it is MIT OR Apache-2.0. The apps
+use it and the third-party code it contains (BSD-3-Clause: curve25519-dalek,
+x25519-dalek, subtle; MPL-2.0: the UniFFI runtime; on Android, Apache-2.0:
+JNA) unmodified; the licence texts are in the app's About screen.

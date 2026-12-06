@@ -47,7 +47,7 @@ class WrappingMigrationUnlockTest {
     @Test fun successfulBiometricUnlockMigratesButFailedPromptDoesNot() = runBlocking {
         val f = VaultFixture(temporary.newFolder()); val original = f.vault.create(CODE, CODE)
         val store = Store(f.items); val vault = controller(f, store)
-        vault.enableQuickUnlock(CODE); store.calls = 0
+        vault.enableQuickUnlock(CODE, "r", "c"); store.calls = 0
         f.biometrics.script(BiometricError.CANCELLED, null)
         try { vault.unlockWithBiometrics("test", "code"); fail("cancelled prompt accepted") } catch (_: UnlockException) { }
         assertEquals(0, store.calls)
@@ -58,7 +58,7 @@ class WrappingMigrationUnlockTest {
     @Test fun optionalFailureDoesNotBreakBiometricUnlock() = runBlocking {
         val f = VaultFixture(temporary.newFolder()); val original = f.vault.create(CODE, CODE)
         val store = Store(f.items); val vault = controller(f, store)
-        vault.enableQuickUnlock(CODE); store.calls = 0; store.fail = true
+        vault.enableQuickUnlock(CODE, "r", "c"); store.calls = 0; store.fail = true
         assertTrue(original.matches(vault.unlockWithBiometrics("test", "code"))); assertEquals(1, store.calls)
         original.wipe()
     }

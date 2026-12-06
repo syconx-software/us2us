@@ -36,6 +36,8 @@ export interface RateLimits {
    * "Show in search" off must not wait for a day of picture changes.
    */
   avatarDelete: Rate
+  /** `PUT /v1/keys/envelope` (publishing the envelope key record), per account (§4.11). */
+  envelopeKeyWrite: Rate
   keyFetch: Rate
   /**
    * Bundles handed out per target account with one-time keys; past it a
@@ -253,6 +255,7 @@ export function loadConfig(source: Env = process.env): RelayConfig {
       avatarFetch: env.rate('RATE_LIMIT_AVATAR_FETCH', { limit: 60, windowMs: HOUR }),
       avatarWrite: env.rate('RATE_LIMIT_AVATAR_WRITE', { limit: 30, windowMs: DAY }),
       avatarDelete: env.rate('RATE_LIMIT_AVATAR_DELETE', { limit: 200, windowMs: DAY }),
+      envelopeKeyWrite: env.rate('RATE_LIMIT_ENVELOPE_KEY_WRITE', { limit: 20, windowMs: HOUR }),
       keyFetch: env.rate('RATE_LIMIT_KEY_FETCH', { limit: 120, windowMs: HOUR }),
       keyTarget: env.rate('RATE_LIMIT_KEY_TARGET', { limit: 60, windowMs: HOUR }),
       send: env.rate('RATE_LIMIT_SEND', { limit: 600, windowMs: MINUTE }),

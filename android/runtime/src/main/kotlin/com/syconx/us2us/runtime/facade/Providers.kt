@@ -18,6 +18,7 @@ import com.syconx.us2us.core.relay.RelayException
 import com.syconx.us2us.core.store.ProtocolStore
 import com.syconx.us2us.core.username.Username
 import com.syconx.us2us.core.vault.BackupFile
+import com.syconx.us2us.runtime.crypto.PqKitEnvelopeKem
 import com.syconx.us2us.runtime.engine.MessagingBackend
 import com.syconx.us2us.runtime.engine.MessengerBackend
 import com.syconx.us2us.runtime.engine.ReceiveGuardedContactStore
@@ -51,6 +52,7 @@ class AccountBackupFile private constructor(
         private const val VERSION = 1
         private const val IDENTITY_KEY_LENGTH = 33
         private const val MAX_DISPLAY_NAME_BYTES = 64
+        private const val ENVELOPE_KEY_SEED_LENGTH = 32
 
         /**
          * Decrypts (about a second: PBKDF2) and verifies a backup file. Call it off the main thread.
@@ -81,6 +83,9 @@ class AccountBackupFile private constructor(
             if (Username.parse(backup.username)?.value != backup.username) throw InvalidBackupException("username is not normalized")
             if (backup.displayName.toByteArray(Charsets.UTF_8).size > MAX_DISPLAY_NAME_BYTES) throw InvalidBackupException("display name too long")
             parsed("access key") { AccessKey(backup.accessKey.toByteArray()) }
+            if (!backup.envelopeKeySeed.isEmpty && backup.envelopeKeySeed.size() != ENVELOPE_KEY_SEED_LENGTH) {
+                throw InvalidBackupException("malformed envelope key seed")
+            }
             val contacts = backup.contactsList.map(::validateContact)
             if (account in contacts) throw InvalidBackupException("the account is its own contact")
             if (contacts.toSet().size != contacts.size) throw InvalidBackupException("duplicate contact")
@@ -152,6 +157,8 @@ class RelayBackendFactory(private val relayUrl: String) : BackendFactory {
         tempDirectory = storage.layout.stagingDirectory.also { it.mkdirs() },
         // The engine sends delivery receipts through its durable outbox, merged per contact.
         sendDeliveryReceipts = false,
+        // Sealed envelope v2 (§6.5) where pqkit loads; v1 otherwise.
+        envelopeKem = PqKitEnvelopeKem.loadOrNull(),
     )
 
     override suspend fun register(username: Username, storage: LocalStorage): MessagingBackend {

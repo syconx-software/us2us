@@ -11,6 +11,8 @@ import com.syconx.us2us.core.proto.Attachment
 import com.syconx.us2us.core.proto.Content
 import com.syconx.us2us.core.proto.Sticker
 import com.syconx.us2us.core.relay.RelaySocket
+import com.syconx.us2us.core.session.EnvelopeKem
+import com.syconx.us2us.core.session.EnvelopeSeed
 import com.syconx.us2us.core.sticker.StickerCatalog
 import com.syconx.us2us.core.sticker.StickerLanguage
 import com.syconx.us2us.core.sticker.StickerResolution
@@ -55,6 +57,12 @@ data class LocalAccount(
      * out the outcome ([Messenger.finishPendingTokenRotation]). Persist it with the account.
      */
     val pendingAuthToken: AuthToken? = null,
+    /**
+     * The secret of the envelope key that opens sealed envelope v2 (PROTOCOL.md §6.5): kept with
+     * the identity key, in the backup and in a direct transfer. `null` until a client that can open
+     * v2 makes one ([MessengerConfig.envelopeKem]).
+     */
+    val envelopeSeed: EnvelopeSeed? = null,
 ) {
     override fun toString(): String = "LocalAccount($accountId, $username)"
 }
@@ -147,6 +155,12 @@ data class MessengerConfig(
     val sendDeliveryReceipts: Boolean = true,
     /** How long one proof-of-work may run before it is given up (and the send retried later). */
     val powTimeout: Duration = 3.minutes,
+    /**
+     * The post-quantum KEM of sealed envelope v2 (PROTOCOL.md §6.5), from the app (a native
+     * library). Without one the messenger stays on envelope v1: it neither publishes an envelope
+     * key nor opens v2, and contacts never send it v2.
+     */
+    val envelopeKem: EnvelopeKem? = null,
 ) {
     init {
         require(powTimeout.isPositive()) { "invalid proof-of-work timeout" }

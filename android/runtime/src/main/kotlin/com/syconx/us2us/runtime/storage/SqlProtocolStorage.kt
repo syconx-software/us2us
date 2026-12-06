@@ -5,6 +5,7 @@ import com.syconx.us2us.core.AccountId
 import com.syconx.us2us.core.store.IdentityTrust
 import com.syconx.us2us.core.store.KeyIdCounters
 import com.syconx.us2us.core.store.ProtocolStorage
+import com.syconx.us2us.core.store.StoredEnvelopeKey
 import com.syconx.us2us.core.store.StoredIdentity
 import com.syconx.us2us.core.store.StoredKyberPreKey
 import org.signal.libsignal.protocol.IdentityKey
@@ -277,6 +278,26 @@ class SqlProtocolStorage internal constructor(
             }
         }
     }
+
+    // MARK: Envelope keys (§6.5): detached writes, since what a message says about its sender's key is
+    // idempotent and may commit before the message; the staged ratchet state must not come along.
+
+    override fun loadEnvelopeKey(name: String): StoredEnvelopeKey? = database.locked { connection ->
+        val row = connection.queryOne("SELECT identity_key, public_key, created_at FROM envelope_keys WHERE account = ?", account(name).toBytes())
+        row?.let { StoredEnvelopeKey(it.blob("identity_key") ?: integrity(), it.blob("public_key") ?: integrity(), it.long("created_at") ?: integrity()) }
+    }
+
+    override fun storeEnvelopeKey(name: String, key: StoredEnvelopeKey) {
+        val values = arrayOf<Any>(account(name).toBytes(), key.identityKey, key.publicKey, key.createdAt)
+        database.write(Writer.DETACHED) { it.run("INSERT OR REPLACE INTO envelope_keys (account, identity_key, public_key, created_at) VALUES (?, ?, ?, ?)", *values) }
+    }
+
+    override fun removeEnvelopeKey(name: String) {
+        val account = account(name).toBytes()
+        database.write(Writer.DETACHED) { it.run("DELETE FROM envelope_keys WHERE account = ?", account) }
+    }
+
+    private fun integrity(): Nothing = storageFailure(StorageError.Integrity)
 
     // MARK: Key id counters
 

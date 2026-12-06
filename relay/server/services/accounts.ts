@@ -1,8 +1,9 @@
 import { and, asc, eq, inArray, isNotNull, isNull, lt, lte, ne } from 'drizzle-orm'
 import { isDuplicateKey, retryOnDeadlock, type Database, type Db } from '../db/client'
-import { accounts, avatars, communities, envelopes, media, oneTimePreKeys, usernames } from '../db/schema'
+import { accounts, avatars, communities, envelopeKeys, envelopes, media, oneTimePreKeys, usernames } from '../db/schema'
 import { constantTimeEqual, sha256 } from '../lib/crypto'
-import type { RegistrationRequest } from '../lib/validation'
+import type { EnvelopeKey, RegistrationRequest } from '../lib/validation'
+import { envelopeKeyColumns } from './envelope-keys'
 import { insertOneTimePreKeys } from './prekeys'
 
 export interface Recipient {
@@ -19,9 +20,14 @@ export function accessKeyMatches(recipient: Recipient, accessKey: Buffer): boole
   return recipient.accessKeyHash !== null && constantTimeEqual(hash, recipient.accessKeyHash)
 }
 
-export interface DirectoryEntry {
-  accountId: Buffer
+/** What the identity lookup (§4.3) serves: the identity key and the envelope key record, if any (§4.5). */
+export interface Identity {
   identityKey: Buffer
+  envelopeKey: EnvelopeKey | null
+}
+
+export interface DirectoryEntry extends Identity {
+  accountId: Buffer
 }
 
 /** `gone`: the account was deleted while the change waited for it. */
@@ -90,10 +96,12 @@ export class AccountStore {
       .where(inArray(accounts.id, accountIds))
   }
 
-  async identityKey(accountId: Buffer): Promise<Buffer | null> {
-    const [row] = await this.database.db.select({ identityKey: accounts.identityKey }).from(accounts)
+  async identity(accountId: Buffer): Promise<Identity | null> {
+    const [row] = await this.database.db.select({ identityKey: accounts.identityKey, envelopeKey: envelopeKeyColumns })
+      .from(accounts)
+      .leftJoin(envelopeKeys, eq(envelopeKeys.accountId, accounts.id))
       .where(eq(accounts.id, accountId)).limit(1)
-    return row?.identityKey ?? null
+    return row ?? null
   }
 
   async currentUsernameHash(accountId: Buffer): Promise<Buffer | null> {
@@ -105,9 +113,10 @@ export class AccountStore {
   /** Exact-match lookup of a current username; held (previous) names are not findable. */
   async lookup(usernameHash: Buffer): Promise<DirectoryEntry | null> {
     const [row] = await this.database.db
-      .select({ accountId: accounts.id, identityKey: accounts.identityKey })
+      .select({ accountId: accounts.id, identityKey: accounts.identityKey, envelopeKey: envelopeKeyColumns })
       .from(usernames)
       .innerJoin(accounts, eq(accounts.id, usernames.accountId))
+      .leftJoin(envelopeKeys, eq(envelopeKeys.accountId, accounts.id))
       .where(and(eq(usernames.usernameHash, usernameHash), isNull(usernames.heldUntil)))
       .limit(1)
     return row ?? null
@@ -213,10 +222,11 @@ export class AccountStore {
    * change, key upload or media upload running at the same time either
    * finishes before (and is deleted here) or finds the account gone.
    *
-   * The foreign keys cascade to the account's community rows, including the
-   * communities it owns. Community transactions lock a community row before
-   * account rows, so the owned communities are locked first here too; a
-   * remaining deadlock (on rows the cascade reaches) is retried.
+   * The foreign keys cascade to the account's envelope key record and its
+   * community rows, including the communities it owns. Community
+   * transactions lock a community row before account rows, so the owned
+   * communities are locked first here too; a remaining deadlock (on rows the
+   * cascade reaches) is retried.
    */
   async delete(accountId: Buffer): Promise<Buffer[]> {
     return retryOnDeadlock(() => this.database.transaction(async (tx) => {

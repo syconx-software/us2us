@@ -273,11 +273,12 @@ internal object ProtocolRows {
     }
 
     /**
-     * Deletes the session and identity of [account] inside an open transaction (ghost mode
-     * `wipe_contact`, §8.2, or forgetting a contact).
+     * Deletes the session, identity and envelope key of [account] inside an open transaction (ghost
+     * mode `wipe_contact`, §8.2, or forgetting a contact).
      */
     fun deleteProtocolState(connection: SqlConnection, account: AccountId) {
         connection.run("DELETE FROM sessions WHERE account = ?", account.toBytes())
         connection.run("DELETE FROM identities WHERE account = ?", account.toBytes())
+        connection.run("DELETE FROM envelope_keys WHERE account = ?", account.toBytes())
     }
 }

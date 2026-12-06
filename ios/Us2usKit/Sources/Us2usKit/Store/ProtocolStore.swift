@@ -110,9 +110,43 @@ public protocol ProtocolStore: IdentityKeyStore, PreKeyStore, SignedPreKeyStore,
     func restoreIdentity(_ identity: IdentityKey, for account: AccountId, approved: Bool, verified: Bool) throws
 
     func deleteSession(for account: AccountId) throws
-    /// Forgets the contact entirely: session and identity (ghost mode with
-    /// `wipe_contact`, §8.2).
+    /// Forgets the contact entirely: session, identity and pinned envelope key
+    /// (ghost mode with `wipe_contact`, §8.2).
     func deleteContact(_ account: AccountId) throws
+
+    // Envelope keys (§6.5). Pin writes must never commit decryption state a
+    // store stages for an atomic receive: they are idempotent and may land
+    // before the message is stored.
+
+    /// The pinned envelope key of `account`, if it was pinned under the
+    /// identity key stored for `account` now.
+    func envelopeKey(for account: AccountId) throws -> StoredEnvelopeKey?
+    /// Pins a verified envelope key of `account` signed by `identity`, unless
+    /// a key of the same identity at least as new (`createdAt`) is pinned
+    /// already. Returns whether it pinned.
+    @discardableResult
+    func pinEnvelopeKey(
+        _ publicKey: Data, createdAt: UInt64, identity: IdentityKey, for account: AccountId
+    ) throws -> Bool
+    /// Forgets the envelope key of `account`: its app said it cannot open
+    /// envelope v2, or a record showed the pinned key is not its current one.
+    func unpinEnvelopeKey(for account: AccountId) throws
+}
+
+/// A contact's verified envelope key (PROTOCOL.md §6.5): the X-Wing
+/// `publicKey` of the record signed by `identityKey` (serialized) at
+/// `createdAt` (ms). It is used only while `identityKey` is the contact's
+/// stored identity key.
+public struct StoredEnvelopeKey: Sendable, Equatable {
+    public let identityKey: Data
+    public let publicKey: Data
+    public let createdAt: UInt64
+
+    public init(identityKey: Data, publicKey: Data, createdAt: UInt64) {
+        self.identityKey = identityKey
+        self.publicKey = publicKey
+        self.createdAt = createdAt
+    }
 }
 
 public enum ProtocolStoreError: Error, Equatable, Sendable {

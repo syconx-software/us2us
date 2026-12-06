@@ -86,6 +86,7 @@ describe('bundle fetch', () => {
       signedPreKey: { keyId: 1, publicKey: expect.any(String), signature: expect.any(String) },
       kyberPreKey: { keyId: 20, publicKey: expect.any(String), signature: expect.any(String) },
       oneTimePreKey: { keyId: expect.any(Number), publicKey: expect.any(String) },
+      envelopeKey: null,
     })
     expect(Buffer.from(first.body.kyberPreKey.publicKey, 'base64url')).toHaveLength(1569)
 

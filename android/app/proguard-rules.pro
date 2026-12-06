@@ -17,3 +17,11 @@
 -keepnames class org.signal.libsignal.** { *; }
 -keepnames interface org.signal.libsignal.** { *; }
 -keepnames class org.rustls.** { *; }
+
+# pqkit (android/vendor/pqkit, sealed envelope v2) is called through JNA's direct mapping: the native methods of its
+# generated Kotlin are bound by name, its structures read by field name, its callbacks by their method, and JNA's
+# own native dispatch looks up its classes by name.
+-keep class com.sun.jna.** { *; }
+-keepclassmembers class * extends com.sun.jna.** { public *; }
+-keep class com.syconx.pqkit.** { *; }
+-dontwarn java.awt.**

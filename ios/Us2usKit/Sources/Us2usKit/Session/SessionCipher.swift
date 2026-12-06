@@ -33,10 +33,13 @@ public struct DecryptedContent: Sendable {
 public struct SessionCipher: Sendable {
     public let localAccount: AccountId
     public let store: any ProtocolStore
+    /// Envelope v1 or v2 per contact and our own envelope key (§6.5); `nil` seals v1 only.
+    public let envelopeKeys: EnvelopeKeys?
 
-    public init(localAccount: AccountId, store: any ProtocolStore) {
+    public init(localAccount: AccountId, store: any ProtocolStore, envelopeKeys: EnvelopeKeys? = nil) {
         self.localAccount = localAccount
         self.store = store
+        self.envelopeKeys = envelopeKeys
     }
 
     private var context: StoreContext { NullContext() }
@@ -113,8 +116,11 @@ public struct SessionCipher: Sendable {
 
     /// Pads, session-encrypts and seals `content` for `recipient` (§5.1, §6).
     /// `senderUsername` is set only while the conversation is a message request (§6.4).
+    /// An `ephemeral` envelope (typing, presence, live-location ticks) never
+    /// carries our envelope key and stays within the relay's 4 KiB (§6.5).
     public func seal(
-        _ content: BRPContent, for recipient: AccountId, senderUsername: NormalizedUsername? = nil, now: Date = Date()
+        _ content: BRPContent, for recipient: AccountId, senderUsername: NormalizedUsername? = nil,
+        ephemeral: Bool = false, now: Date = Date()
     ) throws -> Data {
         let address = recipient.protocolAddress
         guard let recipientIdentity = try store.identity(for: address, context: context) else {
@@ -140,7 +146,11 @@ public struct SessionCipher: Sendable {
         sealed.type = UInt32(ciphertext.messageType.rawValue)
         sealed.ciphertext = ciphertext.serialize()
         if let senderUsername { sealed.senderUsername = senderUsername.value }
-        return try SealedEnvelope.seal(sealed, to: recipientIdentity)
+        guard let envelopeKeys else { return try SealedEnvelope.seal(sealed, to: recipientIdentity) }
+        if let record = envelopeKeys.recordFor(recipient, type: sealed.type, ephemeral: ephemeral) {
+            sealed.senderEnvelopeKey = record
+        }
+        return try envelopeKeys.seal(sealed, to: recipient, identityKey: recipientIdentity, ephemeral: ephemeral)
     }
 
     /// Session-decrypts an opened, already sender-verified envelope (§6.3
@@ -185,6 +195,16 @@ public struct SessionCipher: Sendable {
         let trustAfter = try store.identityTrust(for: header.sender)
         let changed: Bool
         if case .changed = trustAfter { changed = trustAfter != trustBefore } else { changed = false }
+        if let envelopeKeys {
+            // The identity the message decrypted under: the PreKey message's, or the session's (§6.5).
+            let identity =
+                header.kind == .preKey
+                ? (try? PreKeySignalMessage(bytes: sealed.ciphertext)).map { IdentityKey(publicKey: $0.identityKey) }
+                : (try? store.identity(for: address, context: context)) ?? nil
+            envelopeKeys.learnFromMessage(
+                from: header.sender, identityKey: identity, sealed: sealed, content: content,
+                preKeyMessage: header.kind == .preKey)
+        }
         return DecryptedContent(sender: header.sender, content: content, identityChanged: changed)
     }
 }

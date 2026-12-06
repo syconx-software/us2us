@@ -55,6 +55,9 @@ class FakeRelay(private val registerDifficulty: Int = 4, private val messageDiff
         /** §4.12: the highest version of a store or delete, which outlives the record. */
         var avatarHighestVersion = 0L
         var avatarRecord: ByteArray? = null
+
+        /** §4.5: the signed envelope key record, served as published. */
+        var envelopeKey: JsonObject? = null
     }
 
     private class Blob(val bytes: ByteArray, val deleteToken: String)
@@ -71,6 +74,13 @@ class FakeRelay(private val registerDifficulty: Int = 4, private val messageDiff
 
     /** Requests that would have leaked who talks to whom. Must stay empty. */
     val violations = CopyOnWriteArrayList<String>()
+
+    /** Every envelope sent to an account, stored or ephemeral, in order: recipient and envelope bytes. */
+    val sentEnvelopes = CopyOnWriteArrayList<Pair<AccountId, ByteArray>>()
+
+    /** The version bytes (§6.1, §6.5) of the envelopes sent to [accountId], in order. */
+    fun envelopeVersionsTo(accountId: AccountId): List<Int> =
+        sentEnvelopes.filter { it.first == accountId }.map { it.second.firstOrNull()?.toInt() ?: -1 }
 
     /** How each sealed send was authorized, in order: `"access-key"` or `"pow"`, per recipient. */
     private val deliveries = CopyOnWriteArrayList<Pair<AccountId, String>>()
@@ -102,6 +112,16 @@ class FakeRelay(private val registerDifficulty: Int = 4, private val messageDiff
     @Volatile
     var avatarWrites = 0
         private set
+
+    /** Behave like a relay from before envelope keys (§4.5): no `envelopeKey` field, and `PUT /v1/keys/envelope` is unknown. */
+    @Volatile
+    var envelopeKeysSupported = true
+
+    /** The envelope key record the relay serves for [accountId], or `null`. */
+    fun envelopeKey(accountId: AccountId): JsonObject? = synchronized(lock) { accounts[accountId]?.envelopeKey }
+
+    /** Replaces what the relay serves as [accountId]'s envelope key (a relay that lies, or lost it). */
+    fun serveEnvelopeKey(accountId: AccountId, record: JsonObject?) = synchronized(lock) { accounts.getValue(accountId).envelopeKey = record }
 
     /** Behave like a relay from before §4.12: the avatar paths are unknown (`404`). */
     @Volatile
@@ -263,6 +283,7 @@ class FakeRelay(private val registerDifficulty: Int = 4, private val messageDiff
             r.method == "GET" && p.size == 3 && p[0] == "accounts" && p[2] == "identity" -> identity(r, AccountId.parse(p[1]))
             r.method == "GET" && p.size == 2 && p[0] == "directory" -> lookup(r, p[1])
             r.method == "PUT" && p == listOf("keys") -> uploadKeys(authenticate(r), body(r))
+            r.method == "PUT" && p == listOf("keys", "envelope") && envelopeKeysSupported -> publishEnvelopeKey(authenticate(r), body(r))
             r.method == "GET" && p == listOf("keys", "status") -> keyStatus(authenticate(r))
             r.method == "GET" && p.size == 2 && p[0] == "keys" -> bundle(r, AccountId.parse(p[1]))
             r.method == "POST" && p == listOf("messages", "ephemeral") -> ephemeralBatch(r)
@@ -383,14 +404,18 @@ class FakeRelay(private val registerDifficulty: Int = 4, private val messageDiff
     private fun identity(r: RecordedRequest, id: AccountId): MockResponse {
         authenticate(r)
         val account = accounts[id] ?: throw Failure(404, "not_found", "no account")
-        return json(200, buildJsonObject { put("accountId", id.toString()); put("identityKey", account.identityKey) })
+        return json(200, buildJsonObject { put("accountId", id.toString()); put("identityKey", account.identityKey); putEnvelopeKey(account) })
     }
 
     private fun lookup(r: RecordedRequest, hash: String): MockResponse {
         authenticate(r)
         directoryLookups++
         val account = directory[hash]?.let(accounts::get) ?: throw Failure(404, "not_found", "no such username")
-        return json(200, buildJsonObject { put("accountId", account.id.toString()); put("identityKey", account.identityKey) })
+        return json(200, buildJsonObject { put("accountId", account.id.toString()); put("identityKey", account.identityKey); putEnvelopeKey(account) })
+    }
+
+    private fun kotlinx.serialization.json.JsonObjectBuilder.putEnvelopeKey(account: Account) {
+        if (envelopeKeysSupported) put("envelopeKey", account.envelopeKey ?: JsonNull)
     }
 
     // Avatar records (§4.12)
@@ -457,6 +482,8 @@ class FakeRelay(private val registerDifficulty: Int = 4, private val messageDiff
         if (replaceAll) {
             account.oneTimePreKeys.clear()
             account.kyberOneTimePreKeys.clear()
+            // A restore clears the envelope key: the restoring app publishes its own (§4.5).
+            account.envelopeKey = null
         }
         body["signedPreKey"]?.let { account.signedPreKey = it.jsonObject.also(::checkSigned) }
         body["kyberLastResortKey"]?.let { account.kyberLastResortKey = it.jsonObject.also(::checkSigned) }
@@ -479,6 +506,19 @@ class FakeRelay(private val registerDifficulty: Int = 4, private val messageDiff
 
     private fun uploadKeys(account: Account, body: JsonObject): MockResponse {
         storeKeys(account, body, replaceAll = body["replaceAll"]?.jsonPrimitive?.content == "true")
+        return noContent()
+    }
+
+    /** §4.5: sizes only; the relay never checks the signature. */
+    private fun publishEnvelopeKey(account: Account, body: JsonObject): MockResponse {
+        require(Base64Url.decode(body.str("publicKey")).size == 1216) { "publicKey" }
+        require(Base64Url.decode(body.str("signature")).size == 64) { "signature" }
+        require(body["createdAt"]?.jsonPrimitive?.content?.toLongOrNull()?.let { it in 1..9_007_199_254_740_991L } == true) { "createdAt" }
+        account.envelopeKey = buildJsonObject {
+            put("publicKey", body.str("publicKey"))
+            put("createdAt", body.getValue("createdAt").jsonPrimitive.content.toLong())
+            put("signature", body.str("signature"))
+        }
         return noContent()
     }
 
@@ -505,6 +545,7 @@ class FakeRelay(private val registerDifficulty: Int = 4, private val messageDiff
                 put("signedPreKey", account.signedPreKey)
                 put("kyberPreKey", account.kyberOneTimePreKeys.removeFirstOrNull() ?: account.kyberLastResortKey)
                 put("oneTimePreKey", account.oneTimePreKeys.removeFirstOrNull() ?: JsonNull)
+                putEnvelopeKey(account)
             },
         )
     }
@@ -518,6 +559,7 @@ class FakeRelay(private val registerDifficulty: Int = 4, private val messageDiff
         val pow = r.headers["X-PoW"]
         val envelope = r.body?.toByteArray() ?: ByteArray(0)
         if (envelope.size > 64 * 1024) throw Failure(413, "payload_too_large", "envelope too large")
+        sentEnvelopes += to to envelope
         val id = randomB64(16)
         val timestamp = System.currentTimeMillis()
         val receipt = json(202, buildJsonObject { put("id", id); put("serverTimestamp", timestamp) })
@@ -564,6 +606,7 @@ class FakeRelay(private val registerDifficulty: Int = 4, private val messageDiff
         for (item in items.map { it.jsonObject }) {
             val envelope = Base64Url.decode(item.str("envelope"))
             require(envelope.size <= 4096) { "ephemeral envelope too large" }
+            sentEnvelopes += AccountId.parse(item.str("to")) to envelope
             val recipient = accounts[AccountId.parse(item.str("to"))] ?: continue
             val key = Base64Url.decode(item.str("accessKey"), 16)
             if (recipient.accessKeyHash?.contentEquals(sha256(key)) == true) forwardEphemeral(recipient, envelope)

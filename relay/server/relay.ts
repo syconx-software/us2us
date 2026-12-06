@@ -13,6 +13,7 @@ import { CLOSE_SUSPENDED, CLOSE_UNAUTHORIZED, SessionManager } from './realtime/
 import { AccountCache } from './services/account-cache'
 import { AccountStore } from './services/accounts'
 import { AvatarStore } from './services/avatars'
+import { EnvelopeKeyStore } from './services/envelope-keys'
 import { Mailbox } from './services/mailbox'
 import { MediaStore } from './services/media'
 import { PreKeyStore } from './services/prekeys'
@@ -34,6 +35,7 @@ export class Relay {
   readonly accountCache: AccountCache
   readonly avatars: AvatarStore
   readonly preKeys: PreKeyStore
+  readonly envelopeKeys: EnvelopeKeyStore
   readonly mailbox: Mailbox
   readonly media: MediaStore
   readonly communities: CommunityStore
@@ -61,6 +63,7 @@ export class Relay {
     this.accountCache = new AccountCache(this.accounts, this.logger)
     this.avatars = new AvatarStore(this.database)
     this.preKeys = new PreKeyStore(this.database)
+    this.envelopeKeys = new EnvelopeKeyStore(this.database)
     this.suspensions = new Suspensions(this.database)
     this.mailbox = new Mailbox(this.database, {
       maxEnvelopes: config.mailboxMaxEnvelopes,

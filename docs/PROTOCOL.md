@@ -8,6 +8,32 @@ them is a bug — fix it in the same change.
 Key words MUST, SHOULD, MAY are used as in RFC 2119.
 
 > **Change log**
+> * 2026-12-06: **post-quantum sealed sender: envelope v2** (§4.3, §4.4,
+>   §4.5, §4.11, §5.5, §6.1–§6.3, §6.5, §9; additive on the wire, at the
+>   relay and in the backup). Every account of a current app has an
+>   *envelope key*: an X-Wing (X25519 + ML-KEM-768) key pair from a random
+>   32-byte seed that the vault and the backup keep (`AccountBackup` field
+>   13). Its record, signed with the identity key, is published with
+>   `PUT /v1/keys/envelope`, served as `envelopeKey` with the bundle, the
+>   identity lookup and the directory entry, and deleted by `replaceAll` and
+>   with the account; the app also carries it in its PreKey envelopes and in
+>   its first envelope to each contact (`SealedContent` field 6). To a
+>   contact whose record it verified, a sender seals version `0x02` (HPKE
+>   base mode with X-Wing, `info = "BRP/sealed/v2"`, `aad = 0x02 ‖ recipient
+>   account id`; 1087 bytes longer than v1), so recorded envelopes no longer
+>   reveal their sender to a later quantum computer; to everyone else it
+>   keeps sealing v1. Current apps open both versions. Older apps, the JVM
+>   CLI and the echo bot publish no record and keep receiving v1, and a
+>   restore into such an app moves its contacts back to v1 (§6.5). A new or
+>   restored key is dated after the record the relay holds for the account
+>   (read before a restore's key replacement), and any record that cannot
+>   supersede a pin removes it, so no contact keeps sealing to a key nobody
+>   holds. A relay
+>   without the endpoint answers `404`; the records then travel inside
+>   envelopes only. PQXDH authentication and safety numbers stay classical
+>   (§9). Implemented in `relay/` (migration `0005_envelope_keys`),
+>   `android/core` and `android/runtime`, `ios/Us2usKit` and
+>   `ios/Us2usAppCore`, with the vendored pqkit 0.1.0.
 > * 2026-11-07: **the direct transfer also carries the device's theme, language
 >   and keep-screen-on choice** (§5.6; `TransferSettings` fields 8–10, additive,
 >   client only). A phone that does not send them leaves the new phone's own.
@@ -705,7 +731,7 @@ SHA-256(accessKey)`; `accessKey` is 16 random bytes. `null` disables
 access-key delivery (everyone must use PoW).
 
 **Delete account** — `DELETE /v1/accounts/me` → `204`. Deletes the account,
-all its keys, its mailbox, the media it uploaded and its avatar record with
+all its keys (its envelope key record included), its mailbox, the media it uploaded and its avatar record with
 its version (§4.12), releases its current
 and held username hashes immediately, and closes its WebSocket with `4401`.
 Irreversible.
@@ -721,11 +747,15 @@ envelopes waiting for it are kept, so lifting a mistaken suspension loses
 nothing. There is no client endpoint for suspension.
 
 **Identity lookup** — `GET /v1/accounts/{accountId}/identity` (auth) →
-`{"accountId","identityKey"}`. Used to verify sealed senders (§6.3).
+`{"accountId","identityKey","envelopeKey"}`. Used to verify sealed senders
+(§6.3), and by a client for its own account to date a new envelope key
+(§6.5). `envelopeKey` is the account's envelope key record (§4.5) or
+`null`; relays before 2026-12-06 leave it out, which means the same.
 
 ### 4.4 Directory
 
-`GET /v1/directory/{usernameHash}` (auth) → `{"accountId","identityKey"}` or
+`GET /v1/directory/{usernameHash}` (auth) →
+`{"accountId","identityKey","envelopeKey"}` (`envelopeKey` as in §4.3) or
 `404`. Only current username hashes are returned; a held hash (§4.3) is
 `404`, so a message request sent right after a username change fails §6.3.
 Rate limited per account (default 60/hour).
@@ -739,8 +769,20 @@ appended (duplicates by keyId are ignored); signed and last-resort keys
 replace the previous ones. The relay keeps at most 200 of each one-time type;
 further one-time keys of that type are silently ignored.
 With `"replaceAll": true` the relay first deletes all stored one-time keys
-of both types (used after a restore, when the old private keys are gone).
+of both types and the envelope key record (used after a restore, when the
+old private keys are gone; the restored app publishes its record again).
 → `204`
+
+**Envelope key** — `PUT /v1/keys/envelope` (auth)
+`{"publicKey": "<b64u 1216>", "createdAt": 1796000000000, "signature": "<b64u 64>"}`
+→ `204`. Stores the account's envelope key record (§6.5) in place of any
+earlier one. The relay checks sizes only (an X-Wing public key of exactly
+1216 bytes, a 64-byte signature, `createdAt` an integer in 1..2^53−1) and
+cannot verify the signature; clients MUST (§6.5). `400 bad_request` for any
+other body; `401` if the account was deleted while the request waited.
+Rate limited per account (§4.11). Relays before 2026-12-06 answer `404`; a
+client then relies on the in-band records of §6.5 and tries again in its
+next process.
 
 **Status** — `GET /v1/keys/status` (auth) →
 `{"oneTimePreKeys": 57, "kyberOneTimePreKeys": 57, "signedPreKeyId": 3, "kyberLastResortKeyId": 3}`
@@ -753,9 +795,13 @@ of both types (used after a restore, when the old private keys are gone).
   "identityKey": "<b64u>",
   "signedPreKey": { "keyId", "publicKey", "signature" },
   "kyberPreKey":  { "keyId", "publicKey", "signature" },
-  "oneTimePreKey": { "keyId", "publicKey" } | null
+  "oneTimePreKey": { "keyId", "publicKey" } | null,
+  "envelopeKey": { "publicKey", "createdAt", "signature" } | null
 }
 ```
+
+`envelopeKey` is the account's envelope key record (§6.5), or `null` (also
+when a relay before 2026-12-06 leaves the field out).
 
 The relay MUST consume one EC one-time pre-key and one Kyber one-time pre-key
 atomically (each handed out at most once). If no Kyber one-time key is left,
@@ -966,6 +1012,7 @@ in clear (§9); it MUST NOT log, store or look up the name.
 | `PUT /v1/accounts/me/avatar` | 30 / day / account |
 | `DELETE /v1/accounts/me/avatar` | 200 / day / account, a budget of its own: a used-up `PUT` budget never delays taking a picture out of search |
 | `GET /v1/keys/{id}` | 120 / hour / account; one-time keys of one target: 60 / hour, whoever asks (then a bundle without them, §4.5) |
+| `PUT /v1/keys/envelope` | 20 / hour / account |
 | `PUT /v1/messages/*` | 600 / min; per recipient and IP: 60 PoW sends / hour and 32 MiB of stored envelopes / hour |
 | `POST /v1/messages/ephemeral` | 3000 envelopes / min (each item counts) |
 | `GET /v1/ws` (upgrades) | 60 / min |
@@ -1333,6 +1380,35 @@ drafts.)
   keypad opens. The code is still required at setup, after 7 days without
   entering it, after the enrolled biometrics change, and after 5 failed
   biometric attempts.
+
+  *Android (2026-12-06):* the wrap is AES-256-GCM under an AndroidKeyStore
+  key generated in StrongBox where available, else the TEE, never
+  exportable, with `setUserAuthenticationRequired(true)`,
+  `AUTH_BIOMETRIC_STRONG` and no timeout (every use needs a Class 3 match
+  through a `CryptoObject`; on API 28–29 a validity of -1) and
+  `setInvalidatedByBiometricEnrollment(true)`. A symmetric key needs the
+  match to encrypt as well, so making a wrap shows the prompt once: when
+  quick unlock is turned on (after the code) and after a code unlock that
+  re-arms it (enrollment change, key problem). Without a match nothing that
+  works is replaced and the next code unlock asks again. Stored form:
+  `0x02 ‖ nonce(12) ‖ ciphertext ‖ tag(16)` with associated data
+  `"us2us biometric wrap v2"` (61 bytes for the DEK, never more than 93).
+  Earlier versions stored a bare 256-byte RSA-OAEP ciphertext (SHA-256,
+  MGF1-SHA-1) under an RSA-2048 Keystore key with the same rules, which
+  wrapped without a prompt; readers tell the two forms apart by length alone
+  and treat any other blob as a key failure. A new wrap is stored with
+  `HMAC-SHA256(DEK, "us2us biometric wrap check")` until its first unwrap
+  gives that value back; a wrap that gives back another key is never used.
+  *Moving from RSA:* the RSA wrap keeps unlocking (nothing is wrapped with
+  RSA any more). At the next code unlock (at the latest after 7 days) the
+  same DEK is wrapped under a new AES key (one prompt) and the RSA wrap and
+  key stay as the fallback; the first biometric unlock with the new wrap
+  checks the DEK and only then deletes them. If the new wrap fails (key
+  error, other key, key gone), that unlock uses the RSA wrap (a second
+  prompt) and the next code unlock tries again. An enrollment change
+  invalidates both keys. The code opens the vault without either key. An
+  app version from before the move reads the new wrap as a key problem and
+  asks for the code once.
 * **Change code** = re-wrap the DEK (instant; no data is re-encrypted). The
   new code follows the rules above.
 * **Wrong attempts**: after the N-th consecutive wrong code the next attempt
@@ -1534,7 +1610,10 @@ It contains the account id, auth token, identity key pair, registration id,
 username, display name, access key, the profile picture and the "Show in
 search" setting (§8.9, §8.10), and contacts with the profile picture each
 last sent (`AccountBackup` in `brp.proto`). A backup without the picture
-fields (older builds) restores the initial letter and the setting on. It does **not** contain messages; message history moves only by
+fields (older builds) restores the initial letter and the setting on. It
+also holds the envelope key seed (§6.5, field 13: exactly 32 bytes, or
+empty in backups of apps without envelope v2; any other length fails step 1
+below). It does **not** contain messages; message history moves only by
 direct phone-to-phone transfer (§5.6). The export UI MUST say so: it lists
 what the file holds and that messages and media are not in it, and offers no
 switches for them. (A later format may carry message history and media,
@@ -1607,7 +1686,13 @@ Restore on a new phone:
 4. Generate new signed, Kyber and one-time pre-keys and `PUT /v1/keys` with
    `replaceAll: true`. The client MUST retry this upload, also after a
    restart, until it succeeds: until then the relay still hands out pre-keys
-   whose private keys are gone.
+   whose private keys are gone. The upload also deletes the envelope key
+   record (§4.5), so a client with envelope v2 first reads that record and
+   dates its seed after it (§6.5: the backup's seed, or a new seed when the
+   backup has none, dated at the restore and then moved past the old
+   record, which an old phone's clock may have dated ahead). If the record
+   cannot be read, the upload waits and is retried with the read. After the
+   upload the client publishes its record again.
 5. The client SHOULD send a `ProfileUpdate` (§8.7) to every contact. The
    restored phone has no sessions, and contacts keep encrypting to the old
    phone's sessions (which it cannot decrypt) until the restored phone
@@ -1797,7 +1882,16 @@ envelope = 0x01 ‖ HPKE-Seal(pkR = recipient identity PublicKey,
                              info = "BRP/sealed/v1",
                              aad  = 0x01,
                              pt   = SealedContent protobuf)
+
+envelope = 0x02 ‖ enc (1120) ‖ ct,                                   // v2, §6.5
+           (enc, ct) = HPKE-Seal(pkR = recipient envelope key (1216),
+                                 info = "BRP/sealed/v2",
+                                 aad  = 0x02 ‖ recipient account id (16),
+                                 pt   = SealedContent protobuf)
 ```
+
+The first byte alone selects the version. A sender uses v2 only towards a
+contact whose envelope key it verified and pinned, and v1 otherwise (§6.5).
 
 ### 6.2 Encryption
 
@@ -1808,6 +1902,18 @@ HPKE (RFC 9180) as implemented inside libsignal, which both platforms call:
 * Kotlin: `ECPublicKey.seal(sealedContent, "BRP/sealed/v1", byteArrayOf(0x01))`;
   open with `ECPrivateKey.open(ct, "BRP/sealed/v1", byteArrayOf(0x01))`.
 
+Version `0x02` is HPKE (RFC 9180) base mode, single shot, with the KEM
+X-Wing (X25519 + ML-KEM-768, KEM id `0x647a`), HKDF-SHA256 and
+ChaCha20-Poly1305, as implemented by pqkit (`pqkit/`, vendored by both apps;
+`seal(recipientPublicKey, info, aad, plaintext)` → `(enc, ciphertext)` and
+`open(seed, enc, info, aad, ciphertext)` in Swift and Kotlin alike). `enc`
+is 1120 bytes and `ct` is the plaintext plus a 16-byte tag, so a v2
+envelope is 1087 bytes longer than v1 (whose encapsulation is a 33-byte
+key). The recipient's account id in `aad` binds the envelope to one
+account. A v2 envelope shorter than 1 + 1120 + 16 bytes, and any v2
+envelope at a client without an envelope key, fails like an HPKE open
+failure.
+
 Each envelope uses a fresh HPKE encapsulation, so two envelopes are never
 linkable by their bytes. Any failure of the envelope itself (unknown
 version, HPKE open failure, protobuf failure, a failed check in §6.3) →
@@ -1816,7 +1922,8 @@ be completed is not such a failure (§6.3 step 4).
 
 ### 6.3 Sender verification
 
-1. Open the envelope → `SealedContent`.
+1. Open the envelope (v1 with the identity key, v2 with the envelope key)
+   → `SealedContent`.
 2. If `type == 3` (PreKeySignalMessage) and its identity key differs from the
    one stored for the sender (or none is stored): fetch
    `GET /v1/accounts/{sender}/identity` (cache it) and require that it equals
@@ -1838,6 +1945,8 @@ be completed is not such a failure (§6.3 step 4).
    contact is flagged CHANGED ("safety number changed"), and sending to it
    is blocked until the user accepts the new key (§5).
 6. Unpad (§5.1) and parse `Content`.
+7. Learn the sender's envelope key from `sender_envelope_key` (§6.5). This
+   step never drops the message.
 
 ### 6.4 Message requests
 
@@ -1923,6 +2032,132 @@ Access-key exchange: the accepting side sends `ACCEPT`, then
 sends `AccessKeyUpdate{its access key}` at the latest before its next other
 message to that contact (it SHOULD do so as soon as it holds the accepting
 side's key). After the exchange each side sends its `ProfileUpdate` (§8.7).
+
+### 6.5 Envelope v2 and envelope keys
+
+**Envelope key.** Every account of an app with envelope v2 has an envelope
+key: an X-Wing key pair derived by pqkit from a 32-byte *seed* (public key
+1216 bytes). The seed is 32 bytes from a cryptographically secure random
+generator, made once per account: at registration, or for an existing
+account on the first start of an app with v2, where it is stored before it
+is used (if it cannot be stored, the app goes on without one). It lives in
+the vault next to the identity key pair, with its creation time, and in the
+account backup (§5.5, field 13), so a direct transfer (§5.6) carries it as
+well. It is deliberately **not** derived from the identity key: the
+identity public key is served by the relay, so a quantum computer that
+recovers the X25519 identity private key from it would hold any seed
+derived from that key too, and v2 would protect nothing against the
+adversary it exists for.
+
+**Record.** An account announces its envelope key as a record signed with
+its identity key:
+
+```
+EnvelopeKey { public_key (1216), created_at (ms since 1970, 1..2^53−1), signature (64) }   // brp.proto
+signed    = "BRP/envelope-key/v1" ‖ account id (16) ‖ uint64_be(created_at) ‖ public_key
+signature = XEdDSA(identity private key, signed)       // libsignal calculateSignature
+```
+
+At the relay the record is JSON:
+`{"publicKey": "<b64u>", "createdAt": <integer>, "signature": "<b64u>"}`.
+`created_at` is the seed's creation time; a seed restored from a backup
+gets the time of the restore (§5.5). Before a client's record reaches the
+relay or a contact for the first time with a new or restored seed (before
+the key replacement of a restore, §5.5 step 4, and before every
+publication), the client reads the record the relay holds for its own
+account (`GET /v1/accounts/{own id}/identity`, §4.3) and, if that record
+verifies under its own identity key, dates its seed
+
+```
+created_at = max(created_at, min(previous.created_at + 1, now + 24 h))   // another public key
+created_at = max(created_at, min(previous.created_at,     now + 24 h))   // the same public key
+```
+
+and stores the new time before using it. So `created_at` grows with every
+key an account takes, even after an old phone whose clock ran ahead, and
+a new key always supersedes the one it replaces. No record, an older relay
+without the field, a record that does not verify (also one dated more than
+24 hours ahead, which no contact can have pinned) or `404` keep the date;
+any other failure leaves the step to be retried while the relay still holds
+the record. A client uses a record of account A
+only after checking exact sizes, that the public key is a well-formed
+X-Wing key, that `created_at` is in range and at most 24 hours ahead of its
+own clock, and the signature under the identity key it stores for A. A
+record that fails is ignored and never fails the message or response that
+carried it. XEdDSA signatures are randomized, so two records of one key
+differ in their bytes.
+
+**Distribution.**
+
+* *Relay:* a client publishes its record with `PUT /v1/keys/envelope`
+  (§4.5) once per app process, after its pre-key upload, retrying on network
+  errors; `400`, `404` and `405` end the attempts for that process. The
+  relay serves the record with the pre-key bundle, the identity lookup and
+  the directory entry. A client MAY learn from a served record (see below),
+  only when the identity key in the same response is the one it stores for
+  the account. Current clients use the bundle at session start.
+* *In band:* `SealedContent.sender_envelope_key` (field 6) carries the
+  sender's own record in every non-ephemeral envelope of type 3 (PreKey)
+  and in the first non-ephemeral envelope to each contact after every app
+  start (counted once the relay accepted it; community envelopes count when
+  sealed). Ephemeral envelopes (§4.6: typing, presence, live-location
+  updates) never carry it. A record is about 1.3 KiB, so with v2 the
+  largest content (a `ProfileUpdate` with a photo, §8.7) still fits one
+  envelope.
+
+**Learning.** A valid record is pinned when nothing usable is pinned, when
+its `created_at` is newer than the pin's, or when it has the pinned public
+key (the pin keeps the newer of the two times). Any other record unpins:
+the pinned key may belong to an install that no longer exists, and v1 is
+always safe, because every app opens v1. In detail, after §6.3 steps 1–6
+succeeded, for the verified sender and the identity key the message was
+decrypted under:
+
+* a record that pins as above is pinned;
+* any other record in the message unpins: one that does not verify, or a
+  valid one with another public key and an equal or older `created_at` (a
+  late message from a replaced install, or a new install whose record could
+  not be dated after the old one);
+* a type-3 message without a record unpins, unless its content may be sent
+  as ephemeral (typing, presence, a live-location update): the sender's app
+  cannot open v2 any more, for example after a restore into an app version
+  without v2.
+
+A record the relay serves pins as above, and unpins when it is valid with
+another public key and not newer (the relay holds only the account's
+latest record, so the pinned key is not the account's any more). A served
+record that does not verify, and a missing one, change nothing.
+
+A pin is stored per contact with the identity key it was verified under
+and is used only while that is the identity key stored for the contact; a
+changed identity key (§6.3 step 5) leaves it unused until a record under
+the new key arrives. Deleting a contact or its session state deletes the
+pin. Clients without envelope v2 (older apps, the JVM CLI and the echo
+bot) neither publish nor pin and keep sending and receiving v1.
+
+**Sending.** A client with envelope v2 seals v2 to a contact with a usable
+pin, and v1 to everyone else. An ephemeral envelope that would be larger
+than 4 KiB as v2 (§4.6) is sealed as v1. No rule pins a key older than the
+newest one seen, so nothing the relay serves or leaves out makes a client
+seal to a key of the relay's choosing; at most a relay that replays an
+older record of an account that changed keys moves that account's contacts
+back to v1 until its next record (§9). Communities (COMMUNITIES.md) seal
+their per-member envelopes the same way.
+
+**Rollout and restores.** Apps with v2 open v1 and v2 from the first
+release on, and a contact gets v2 only after the account's own app
+announced a key it can open, so the rollout loses no message in either
+direction. A restore loses exactly what it loses with v1 and no more:
+messages sent to the account before the restored phone writes first are
+encrypted to the old phone's sessions and cannot be read (§5.5 step 5),
+and v2 envelopes to the old key in that time are as unreadable as their
+content. From the restored phone's first message on (each carries its
+record, or none if its app has no v2), every contact either pins the new
+key, which is dated after the old one, or unpins and uses v1. A restore
+into an app without v2 deletes the relay's copy (`replaceAll`, §4.5) and
+its first messages unpin the key at its contacts; a later restore into an
+app with v2 publishes the seed again, dated after any record the relay
+still holds.
 
 ## 7. Attachments
 
@@ -2565,20 +2800,34 @@ as that memory (§9).
 * A sealed send carries either `X-Access-Key` or `X-PoW` (§4.6), so the
   relay learns whether the sender is an accepted contact of the recipient or
   a stranger (a message request), but not which contact.
-* Post-quantum protection in v1 covers message content only. A sealed
-  envelope (§6) is HPKE with DHKEM(X25519) to the recipient's long-term
-  identity key, which is never rotated and is part of the account backup
-  (§5.5). Anyone who records envelopes (the relay operator, someone who
-  breaches the relay while envelopes are stored, or a network observer if
-  TLS used a classical key exchange) and later obtains that identity private
-  key (from the phone, or from the backup file together with its password)
-  or has a cryptographically relevant quantum computer learns
-  `sender_account_id`, `sender_username` (while a request is pending) and
-  `type` of those envelopes. The libsignal ciphertext inside stays protected
-  (PQXDH and SPQR). PQXDH authentication and safety numbers are classical.
-  libsignal v0.105 offers no post-quantum sealing to an identity key;
-  Signal's own sealed sender is classical too. A v2 envelope with an
-  ML-KEM layer is possible later and changes nothing about IP and timing.
+* Post-quantum protection covers message content and, since envelope v2
+  (§6.5), the sealed sender between two apps with v2. Message content is
+  protected by libsignal (PQXDH and SPQR). A v2 envelope is X-Wing HPKE,
+  whose secrets hold as long as either X25519 or ML-KEM-768 does, so an
+  adversary who records it and later has a cryptographically relevant
+  quantum computer does not learn `sender_account_id`, `sender_username`
+  (while a request is pending), `type` or the sender's envelope key record.
+  It stays classical where v1 is still used: towards apps without v2 (older
+  versions, the JVM CLI and the echo bot), before the first record of a
+  contact arrived, after a restore into an app without v2, and for an
+  ephemeral envelope that would exceed 4 KiB as v2. There a v1 envelope is
+  HPKE with DHKEM(X25519) to the recipient's long-term identity key. What
+  stays classical in every case: PQXDH authentication (the identity keys
+  and their signatures), the XEdDSA signature of the envelope key record,
+  and safety numbers; an adversary who can forge X25519 signatures in real
+  time can impersonate an account and substitute its envelope key, which
+  safety numbers cannot reveal against such an adversary either. The
+  envelope key does not protect against someone who obtains the seed: it is
+  kept with the identity key in the vault and in the backup file (§5.5), so
+  the phone, or the backup file together with its password, opens recorded
+  v2 envelopes just as it opens v1. The seed is never rotated while the
+  account lives (a restore of a backup without a seed makes a new one). A
+  relay cannot make anyone seal to a key of its choosing (records are
+  signed, and no rule pins a key older than the newest one seen), but by
+  serving an older, validly signed record of an account that changed keys
+  it can move that account's contacts back to v1 until the account's next
+  record reaches them. Envelope v2 changes nothing about IP addresses and
+  timing.
 * Trust on first use: the first identity key of a contact comes from the
   relay (account ids are assigned by the relay and not derived from keys).
   A malicious or compromised relay could substitute its own keys in both

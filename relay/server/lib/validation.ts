@@ -24,6 +24,8 @@ const EC_KEY_TYPE = 0x05
 const SIGNATURE_LENGTH = 64
 /** A serialized KEMPublicKey is a type byte plus the key (1569 bytes for Kyber/ML-KEM-1024). */
 const KEM_PUBLIC_KEY_MAX = 2048
+/** An envelope key (§4.5) is an X-Wing (X25519 + ML-KEM-768) public key. */
+export const ENVELOPE_PUBLIC_KEY_LENGTH = 1216
 
 export interface OneTimePreKey {
   keyId: number
@@ -58,6 +60,16 @@ export interface KeyUploadRequest {
   oneTimePreKeys: OneTimePreKey[]
   kyberOneTimePreKeys: SignedKey[]
   replaceAll: boolean
+}
+
+/**
+ * An envelope key record (§4.5). `createdAt` is the client's time in
+ * milliseconds; the relay stores it as given and never compares it.
+ */
+export interface EnvelopeKey {
+  publicKey: Buffer
+  createdAt: number
+  signature: Buffer
 }
 
 export interface EphemeralItem {
@@ -177,6 +189,20 @@ export function keyUploadRequest(body: unknown): KeyUploadRequest {
     oneTimePreKeys: oneTimeEcKeys(json.oneTimePreKeys, 'oneTimePreKeys'),
     kyberOneTimePreKeys: oneTimeKemKeys(json.kyberOneTimePreKeys, 'kyberOneTimePreKeys'),
     replaceAll: json.replaceAll === true,
+  }
+}
+
+/**
+ * The body of `PUT /v1/keys/envelope` (§4.5). Only sizes are checked: the
+ * relay cannot verify the XEdDSA signature, clients do. `createdAt` is a
+ * JSON integer in 1..2^53-1, so it is exact in every client language.
+ */
+export function envelopeKeyRecord(body: unknown): EnvelopeKey {
+  const json = object(body, 'body')
+  return {
+    publicKey: bytes(json.publicKey, 'publicKey', ENVELOPE_PUBLIC_KEY_LENGTH),
+    createdAt: integer(json.createdAt, 'createdAt', 1, Number.MAX_SAFE_INTEGER),
+    signature: bytes(json.signature, 'signature', SIGNATURE_LENGTH),
   }
 }
 

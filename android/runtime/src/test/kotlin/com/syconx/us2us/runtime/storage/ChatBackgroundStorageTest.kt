@@ -63,7 +63,7 @@ class ChatBackgroundStorageTest {
             connection.run("INSERT INTO contacts (account, request_state, created_at) VALUES (?, ?, ?)", account, "accepted", 1_700_000_000_000L)
         }
         old.close()
-        val upgraded = EncryptedDatabase.open(file, ByteArray(32), Schema.migrations, PlainSqlDriver)
+        val upgraded = EncryptedDatabase.open(file, ByteArray(32), Schema.migrations.take(12), PlainSqlDriver)
         upgraded.read { connection ->
             assertEquals(12L, connection.pragma("PRAGMA user_version"))
             assertEquals(1, connection.query("SELECT 1 FROM contacts WHERE account = ?", account).size)

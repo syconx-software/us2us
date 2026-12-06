@@ -24,7 +24,8 @@ android/
 │       ├── pow/                  parallel, cancellable proof-of-work solver + verifier (§4.2)
 │       ├── keys/                 identity, signed / Kyber / one-time pre-keys, rotation and refill (§5)
 │       ├── store/                ProtocolStore (libsignal stores with the §5 rules) + ProtocolStorage SPI
-│       ├── session/              content padding, sessions, sealed envelope, sender verification (§5.1, §6)
+│       ├── session/              content padding, sessions, sealed envelope v1/v2 and envelope keys,
+│       │                         sender verification (§5.1, §6; v2 needs an EnvelopeKem, §6.5)
 │       ├── contacts/             contact model and message-request rules (§6.4)
 │       ├── presence/             "active now" rules and tracker (§8.6)
 │       ├── sticker/              built-in sticker catalog: ids, packs, TR/EN words and labels, `lang` rules (§8.8)
@@ -37,7 +38,8 @@ android/
 │       └── messenger/            Messenger: the high-level facade used by the bot and the app
 │   ├── src/testFixtures/         FakeRelay (in-memory §4 relay on MockWebServer), TestClient
 │   └── src/test/                 unit, session, end-to-end and test-vector tests
-└── cli/                          us2us-bot (application plugin)
+├── cli/                          us2us-bot (application plugin)
+└── vendor/pqkit/                 pqkit's Android libraries and Kotlin bindings (SOURCE.json: build, hashes)
 ```
 
 The protobuf schema is not copied: `core` generates Java-lite and Kotlin-lite classes from
@@ -91,6 +93,10 @@ What `./gradlew test` covers:
 * test vectors: generates all categories into `spec/test-vectors/kotlin/` (deterministic; sealed
   envelopes are randomized by HPKE, so an existing, still-valid `sealed.json` is kept) and verifies
   every file in `spec/test-vectors/swift/`. A missing Swift file is reported as *skipped*.
+  `sealed-v2.json` needs the native pqkit library, so `:runtime` writes and checks it
+  (`PqKitEnvelopeKemTest`), and only when `PQKIT_HOST_LIBRARY_DIR` names a directory with
+  `libpqkit_uniffi` built for this machine (`cargo build --release -p pqkit-uniffi` in `pqkit/`);
+  without it those tests are skipped. The `:core` and `:cli` tests use `FakeEnvelopeKem`.
 
 ### Live test against a real relay
 
@@ -338,7 +344,19 @@ dependencies {
 }
 ```
 
-* **R8 / ProGuard:** no extra rules are expected. libsignal ships
+* **Envelope v2 (PROTOCOL.md §6.5):** `core` holds the protocol behind `EnvelopeKem`; only
+  `:runtime` implements it (`PqKitEnvelopeKem`) with pqkit (X-Wing HPKE, Rust, MIT OR Apache-2.0),
+  vendored in `vendor/pqkit` as built by `pqkit/scripts/build.sh`: `libpqkit_uniffi.so` for the
+  four ABIs and the generated Kotlin. `:runtime:verifyPqKit` (run by `preBuild`) fails the build
+  when a vendored file differs from `SOURCE.json`; to update, rebuild pqkit, copy `dist/android`
+  and its `MANIFEST.txt` hashes into `SOURCE.json`. The bindings load the library through JNA
+  (`net.java.dev.jna:jna:5.17.0@aar`, Apache-2.0, pinned in `gradle/libs.versions.toml` and
+  `gradle/verification-metadata.xml`): UniFFI's Kotlin output calls native code only through JNA,
+  and 5.17.0 is the version the other us2us apps already ship. `:core` and `:cli` stay plain JVM
+  without pqkit, so the CLI and the echo bot seal and open v1 only. The app shows the licences
+  (`LICENSE.pqkit.txt`, `LICENSE.jna.txt` in `feature/settings` assets).
+* **R8 / ProGuard:** besides `app/proguard-rules.pro` for pqkit (JNA reflection: `com.sun.jna`,
+  `com.syconx.pqkit`), no extra rules are expected. libsignal ships
   `META-INF/proguard/libsignal.pro` in its jar (native methods, `@CalledFromNative`, store
   interfaces, records, exception constructors); protobuf-javalite, OkHttp and
   kotlinx.serialization ship their own consumer rules. Check a minified release build with the
@@ -346,6 +364,14 @@ dependencies {
 * **Device secret:** implement `DeviceSecretProvider` with an Android Keystore AES-GCM key
   (`setUnlockedDeviceRequired(true)`, not exportable) that wraps 32 random bytes stored in
   app-private storage. Never include it in backups (`android:allowBackup="false"`).
+* **Biometric quick unlock** (`runtime/…/vault`, PROTOCOL.md §5.2): the DEK is wrapped with
+  AES-256-GCM under a Keystore key (StrongBox, else TEE) that needs a Class 3 match for every use
+  and is invalidated by an enrollment change. Wrapping needs the match too, so turning quick unlock
+  on, and a code unlock that re-arms it (`VaultController.rearmQuickUnlock`), show the prompt once.
+  RSA wraps of earlier versions keep working, move to AES at the next code unlock and are deleted
+  after the first biometric unlock with the new wrap gave back the DEK (`BiometricMigrationTest`).
+  `BiometricDeviceTest` runs on a phone or emulator with an enrolled fingerprint; on the emulator
+  touch the sensor from the host once per prompt (`adb -e emu finger touch 1`).
 * **Storage:** implement `ProtocolStorage` and `ContactStore` on SQLCipher keyed with
   `DataKey.databaseKey()`; message bodies and files go through `KeySlot` and `ItemCipher`.
   Pictures (`LocalAccount.profilePicture`, `Contact.picture`) are stored there as
@@ -407,7 +433,8 @@ adına aitse bot başlamaz. Sunucuya kurulum: `scripts/deploy-bot.sh` (`scripts/
 * Çok çekirdekli, iptal edilebilir proof-of-work çözücü (ağır iş telefonda, relay tek SHA-256 ile doğrular).
 * libsignal ile PQXDH + Double Ratchet oturumları, kimlik değişikliği algılama, tek kullanımlık
   Kyber anahtarlarının silinmesi ve son çare (last-resort) anahtarın tekrar kullanımının reddi.
-* Gönderenin relay'den gizlendiği mühürlü zarf (HPKE) ve gönderen doğrulaması.
+* Gönderenin relay'den gizlendiği mühürlü zarf (HPKE) ve gönderen doğrulaması; zarf v2 gönderenin
+  kimliğini kuantum sonrası da gizler (X-Wing, PROTOCOL.md §6.5; uygulamada pqkit ile).
 * Ekler için akış halinde AES-CBC + HMAC şifreleme ve boyut gizleyen dolgu.
 * 6 haneli gizli kod kuralları, ayrı yedek parolası, kasa (vault), konuşma anahtarı yuvaları, öğe
   şifreleme ve yedek dosyası.
@@ -448,8 +475,16 @@ kütüphanesine bağımlı olur; minSdk 23, Java 21 ve core library desugaring a
 Masaüstü yerel kütüphaneleri (`*.dylib`, `*.dll`, masaüstü `.so` dosyaları) APK'dan hariç
 tutulur, sürüm derlemelerinde `libsignal_jni_testing.so` da çıkarılır (yukarıdaki İngilizce
 bölümdeki Gradle örneğine bakın). R8 için ek kural gerekmez; libsignal kurallarını kendi jar'ı
-içinde getirir. `core` kullanıcıya gösterilen metin içermez: hata kodları uygulamada
+içinde getirir; pqkit (zarf v2) için `vendor/pqkit` ve JNA kullanılır, kuralları
+`app/proguard-rules.pro`'dadır (yukarıdaki "Envelope v2" maddesi). `core` kullanıcıya gösterilen metin içermez: hata kodları uygulamada
 `values/strings.xml` (İngilizce) ve `values-tr/strings.xml` (Türkçe) ile yerelleştirilir. Tek
 istisna `StickerCatalog`'dur: hazır sticker'ların üzerindeki sözler ve erişilebilirlik etiketleri
 iki dilde veri olarak buradadır, çünkü gelen sticker okuyanın değil gönderenin dilinde çizilir.
 Paket başlıkları ve sticker seçicinin metinleri uygulamanın metinleridir.
+
+**Biyometrik hızlı açma** (`runtime/…/vault`, PROTOCOL.md §5.2): DEK, her kullanımda güçlü (Class 3)
+biyometrik eşleşme isteyen ve parmak izi / yüz kaydı değişince geçersizleşen bir Keystore AES-256-GCM
+anahtarıyla (varsa StrongBox, yoksa TEE) sarılır. Sarmak da eşleşme ister: hızlı açmayı açarken ve
+onu yeniden kuran bir kodla açılıştan sonra istem bir kez görünür. Eski sürümlerin RSA sarmalı
+çalışmaya devam eder, sonraki kodla açılışta AES'e taşınır ve yeni sarmal ilk biyometrik açılışta
+DEK'i doğru geri verdikten sonra silinir; gizli kod her durumda kasayı açar.

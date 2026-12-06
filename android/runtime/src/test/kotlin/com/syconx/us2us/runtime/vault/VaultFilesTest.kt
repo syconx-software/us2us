@@ -170,7 +170,7 @@ class VaultFilesTest {
     fun eraseEverythingDestroysKeysThenFiles() = runBlocking {
         val fixture = VaultFixture(temporary.newFolder())
         val dek = fixture.vault.create(CODE, CODE)
-        fixture.vault.enableQuickUnlock(CODE)
+        fixture.vault.enableQuickUnlock(CODE, "r", "c")
         val slots = KeySlotStore(fixture.directories.slots)
         val (slotId, _) = dek.withDataKey { slots.createSlot(it) }
         File(fixture.directories.runtime, "state.bin").writeText("state")

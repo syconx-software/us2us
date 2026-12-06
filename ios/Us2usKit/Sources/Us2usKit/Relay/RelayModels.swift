@@ -72,10 +72,45 @@ struct AccessKeyHashBody: Codable, Sendable {
     }
 }
 
-/// `{"accountId","identityKey"}` from the identity lookup and the directory.
+/// A signed envelope key (§4.5, §6.5) as JSON: the body of
+/// `PUT /v1/keys/envelope`, and served next to identity keys. Unverified:
+/// ``EnvelopeKeyRecord`` checks it.
+public struct EnvelopeKeyEntity: Codable, Sendable, Equatable {
+    public let publicKey: Data
+    public let createdAt: UInt64
+    public let signature: Data
+
+    public init(publicKey: Data, createdAt: UInt64, signature: Data) {
+        self.publicKey = publicKey
+        self.createdAt = createdAt
+        self.signature = signature
+    }
+}
+
+extension KeyedDecodingContainer {
+    /// The `envelopeKey` a response carries: `nil` when absent or `null`, and
+    /// `nil` too when malformed, because a record the client cannot use must
+    /// never make the identity or bundle around it unusable.
+    func lenientEnvelopeKey(forKey key: Key) -> EnvelopeKeyEntity? {
+        try? decodeIfPresent(EnvelopeKeyEntity.self, forKey: key)
+    }
+}
+
+/// `{"accountId","identityKey","envelopeKey"}` from the identity lookup and
+/// the directory. `envelopeKey` is unverified; older relays leave it out.
 public struct IdentityResponse: Codable, Sendable, Equatable {
     public let accountId: AccountId
     public let identityKey: Data
+    public var envelopeKey: EnvelopeKeyEntity? = nil
+}
+
+extension IdentityResponse {
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        accountId = try container.decode(AccountId.self, forKey: .accountId)
+        identityKey = try container.decode(Data.self, forKey: .identityKey)
+        envelopeKey = container.lenientEnvelopeKey(forKey: .envelopeKey)
+    }
 }
 
 /// `PUT /v1/keys` (§4.5): any subset; one-time keys are appended.
@@ -123,10 +158,13 @@ public struct PreKeyBundleResponse: Codable, Sendable, Equatable {
     public let signedPreKey: SignedPreKeyEntity
     public let kyberPreKey: SignedPreKeyEntity
     public let oneTimePreKey: PreKeyEntity?
+    /// The account's envelope key record (§6.5), unverified; older relays leave it out.
+    public let envelopeKey: EnvelopeKeyEntity?
 
     public init(
         accountId: AccountId, deviceId: UInt32, registrationId: UInt32, identityKey: Data,
-        signedPreKey: SignedPreKeyEntity, kyberPreKey: SignedPreKeyEntity, oneTimePreKey: PreKeyEntity?
+        signedPreKey: SignedPreKeyEntity, kyberPreKey: SignedPreKeyEntity, oneTimePreKey: PreKeyEntity?,
+        envelopeKey: EnvelopeKeyEntity? = nil
     ) {
         self.accountId = accountId
         self.deviceId = deviceId
@@ -135,6 +173,19 @@ public struct PreKeyBundleResponse: Codable, Sendable, Equatable {
         self.signedPreKey = signedPreKey
         self.kyberPreKey = kyberPreKey
         self.oneTimePreKey = oneTimePreKey
+        self.envelopeKey = envelopeKey
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        accountId = try container.decode(AccountId.self, forKey: .accountId)
+        deviceId = try container.decode(UInt32.self, forKey: .deviceId)
+        registrationId = try container.decode(UInt32.self, forKey: .registrationId)
+        identityKey = try container.decode(Data.self, forKey: .identityKey)
+        signedPreKey = try container.decode(SignedPreKeyEntity.self, forKey: .signedPreKey)
+        kyberPreKey = try container.decode(SignedPreKeyEntity.self, forKey: .kyberPreKey)
+        oneTimePreKey = try container.decodeIfPresent(PreKeyEntity.self, forKey: .oneTimePreKey)
+        envelopeKey = container.lenientEnvelopeKey(forKey: .envelopeKey)
     }
 }
 

@@ -76,7 +76,7 @@ ios/App/
   Resources/
     Assets.xcassets              AppIcon, AccentColor, LaunchBackground, Phosphor/
     Fonts/                       Doto, Martian Mono, Inter — variable TTFs from google/fonts
-    Licenses/                    OFL ×3, Phosphor MIT (libsignal's are copied in at build time)
+    Licenses/                    OFL ×3, Phosphor MIT, pqkit (libsignal's are copied in at build time)
     Localizable.xcstrings        shared strings, tr (source) + en
     InfoPlist.xcstrings          permission strings, tr + en
     PrivacyInfo.xcprivacy        no tracking; User ID only; UserDefaults, file timestamps

@@ -60,7 +60,7 @@ class VaultV2MigrationTest {
     fun migrationPreservesDekSlotsAndBiometricUnlockAcrossRestart() = runBlocking {
         val fixture = VaultFixture(temporary.newFolder())
         val original = fixture.vault.create(CODE, CODE)
-        fixture.vault.enableQuickUnlock(CODE)
+        fixture.vault.enableQuickUnlock(CODE, "r", "c")
         val slots = KeySlotStore(fixture.directories.slots)
         val (id, conversationKey) = original.withDataKey { slots.createSlot(it) }
         val hardware = Hardware()
@@ -217,7 +217,7 @@ class VaultV2MigrationTest {
             VaultController.Configuration(1000), fixture.bootClock, Dispatchers.Unconfined, hardware,
         )
         controller.create(CODE, CODE)
-        controller.enableQuickUnlock(CODE)
+        controller.enableQuickUnlock(CODE, "r", "c")
         controller.setWipeAfterTenFailures(true)
         repeat(10) { index ->
             fixture.pass(4000.seconds)

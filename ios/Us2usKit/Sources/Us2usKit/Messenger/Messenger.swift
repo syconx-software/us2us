@@ -65,6 +65,11 @@ public actor Messenger {
         public var maxMediaBytes: UInt64 = 64 * 1024 * 1024
         /// Where encrypted attachments are staged during upload and download.
         public var temporaryDirectory: URL = FileManager.default.temporaryDirectory
+        /// The post-quantum KEM of sealed envelope v2 (PROTOCOL.md §6.5), from
+        /// the app (a native library). Without one the messenger stays on
+        /// envelope v1: it neither publishes an envelope key nor opens v2, and
+        /// contacts never send it v2.
+        public var envelopeKem: (any EnvelopeKem)?
 
         public init() {}
     }
@@ -94,6 +99,10 @@ public actor Messenger {
     /// Profile-picture state kept in memory only (seeds, search copies, the
     /// record write in progress; Messenger+Avatar.swift).
     var avatarSession = AvatarSession()
+    /// Envelope v1 or v2 per contact, and this account's envelope key (§6.5).
+    nonisolated let envelopeKeys: EnvelopeKeys
+    /// Our envelope key reached the relay in this process, or the relay has none (§6.5).
+    var envelopeKeyPublished = false
 
     /// - Parameter saveAccount: persists ``account`` whenever it changes.
     public init(
@@ -101,11 +110,17 @@ public actor Messenger {
         directory: (any IdentityDirectory)? = nil, configuration: Configuration = Configuration(),
         saveAccount: @escaping AccountSaver = { _ in }
     ) {
+        // A client that can open envelope v2 stores its seed before using it (§6.5).
+        let account = Self.withEnvelopeSeed(account, kem: configuration.envelopeKem, saveAccount: saveAccount)
         self.account = account
         self.store = store
         self.relay = relay
         self.saveAccount = saveAccount
-        self.cipher = SessionCipher(localAccount: account.accountId, store: store)
+        let envelopeKeys = EnvelopeKeys(
+            accountId: account.accountId, store: store, kem: configuration.envelopeKem, seed: account.envelopeSeed,
+            identity: try? store.identityKeyPair(context: NullContext()))
+        self.envelopeKeys = envelopeKeys
+        self.cipher = SessionCipher(localAccount: account.accountId, store: store, envelopeKeys: envelopeKeys)
         self.verifier = SenderVerifier(
             directory: directory ?? RelayIdentityDirectory(relay: relay),
             storedIdentity: { [store] in try store.identity(for: $0.protocolAddress, context: NullContext()) })
@@ -142,7 +157,8 @@ public actor Messenger {
 
         let account = LocalAccount(
             accountId: credentials.accountId, authToken: credentials.authToken, username: username,
-            accessKey: AccessKey.generate(), pendingSetup: [.publishAccessKey], avatarSearchOff: true)
+            accessKey: AccessKey.generate(), pendingSetup: [.publishAccessKey], avatarSearchOff: true,
+            envelopeSeed: configuration.envelopeKem.map { _ in EnvelopeSeed.generate(now: now) })
         // The account exists from here on: save the credentials before anything else can fail.
         try saveAccount(account)
         let messenger = Messenger(
@@ -175,7 +191,9 @@ public actor Messenger {
     ///    else is sent. `401` for both tokens throws
     ///    ``BackupRestoreError/backupNoLongerValid``, `400`
     ///    ``BackupRestoreError/tokenRefused``.
-    /// 4. Fresh pre-keys are uploaded with `replaceAll`. A failure stays in
+    /// 4. Fresh pre-keys are uploaded with `replaceAll`, once the envelope
+    ///    key seed is dated after the record the relay still holds (§6.5),
+    ///    which the replacement deletes. A failure stays in
     ///    ``LocalAccount/pendingSetup`` and is retried by
     ///    ``performMaintenance(now:)`` and while ``run(_:deliver:onQueueEmpty:)``
     ///    is connected, until it succeeds.
@@ -214,7 +232,8 @@ public actor Messenger {
             accessKey: backup.accessKey, pendingSetup: [.replacePreKeys, .announceProfile],
             pendingAuthToken: TokenRotation.newToken(),
             profileAvatar: ProfilePicture(backup.hasAvatar ? backup.avatar : nil).serializedProfileAvatar,
-            avatarSearchOff: backup.avatarSearchOff, avatarRecordPending: true)
+            avatarSearchOff: backup.avatarSearchOff, avatarRecordPending: true,
+            envelopeSeed: restoredEnvelopeSeed(backup, kem: configuration.envelopeKem, now: now))
         // What came along from the old phone goes in first (§5.6): until the account is saved a
         // vault counts for nothing, so an import that fails or is killed starts this phone over,
         // and the old phone still holds the account.
@@ -266,7 +285,8 @@ public actor Messenger {
             let username = try? NormalizedUsername(backup.username), username.value == backup.username,
             backup.displayName.utf8.count <= ContentLimits.maxDisplayNameBytes,
             let identity = try? IdentityKeyPair(bytes: backup.identityKeyPair),
-            LocalIdentity.registrationIdRange.contains(backup.registrationID)
+            LocalIdentity.registrationIdRange.contains(backup.registrationID),
+            backup.envelopeKeySeed.isEmpty || backup.envelopeKeySeed.count == EnvelopeKemSize.seed
         else { throw .invalidBackup }
 
         var seen: Set<AccountId> = [accountId]
@@ -319,6 +339,7 @@ public actor Messenger {
         backup.accessKey = account.accessKey
         if let avatar = account.profilePicture.profileAvatar { backup.avatar = avatar }
         backup.avatarSearchOff = account.avatarSearchOff
+        if let seed = account.envelopeSeed { backup.envelopeKeySeed = seed.seedBytes }
         backup.contacts = try contacts.map { contact in
             var contact = contact
             contact.identityKey = Data()
@@ -549,12 +570,15 @@ public actor Messenger {
                 throw CommunityError.memberKeyMismatch(recipient.accountId)
             }
             try cipher.processBundle(bundle)
+            learnEnvelopeKey(from: bundle)
         }
         guard try store.identity(for: recipient.accountId.protocolAddress, context: NullContext())?.serialize() == recipient.identityKey else {
             throw CommunityError.memberKeyMismatch(recipient.accountId)
         }
         let envelope = try cipher.seal(wrapper, for: recipient.accountId)
         guard envelope.count <= SealedEnvelope.maxEnvelopeBytes else { throw MessengerError.contentTooLarge }
+        // Queued durably before it is sent: the record counts as told now (§6.5).
+        envelopeKeys.announced(recipient.accountId)
         return envelope
     }
 
@@ -567,7 +591,8 @@ public actor Messenger {
     public func processCommunity(_ envelope: CommunityEnvelope, state: CommunityState) async -> InboundResult {
         let sealed: BRPSealedContent
         do {
-            sealed = try SealedEnvelope.open(envelope.envelope, with: try store.identityKeyPair(context: NullContext()))
+            sealed = try SealedEnvelope.open(
+                envelope.envelope, with: try store.identityKeyPair(context: NullContext()), opener: envelopeKeys.opener)
         } catch let error as SealedEnvelopeError {
             return .dropped(.envelope(error))
         } catch {
@@ -623,7 +648,8 @@ public actor Messenger {
         }
         try await ensureSession(with: recipient)
         let envelope = try cipher.seal(
-            content, for: recipient, senderUsername: includeSenderUsername ? account.username : nil)
+            content, for: recipient, senderUsername: includeSenderUsername ? account.username : nil,
+            ephemeral: ephemeral)
         guard envelope.count <= SealedEnvelope.maxEnvelopeBytes else { throw MessengerError.contentTooLarge }
 
         let relayAuthorization: SendAuthorization
@@ -634,8 +660,11 @@ public actor Messenger {
             let challenge = try await relay.powChallenge(for: .message(to: recipient))
             relayAuthorization = .proofOfWork(try await ProofOfWork.solveRelayChallenge(challenge))
         }
-        return try await relay.sendMessage(
+        let response = try await relay.sendMessage(
             envelope, to: recipient, authorization: relayAuthorization, ephemeral: ephemeral)
+        // Our envelope key went along with it (§6.5): later envelopes of this process leave it out.
+        if !ephemeral { envelopeKeys.announced(recipient) }
+        return response
     }
 
     /// Sends according to the §6.4 rules for the conversation's request state.
@@ -666,7 +695,7 @@ public actor Messenger {
         for contact in contacts {
             guard try cipher.hasUsableSession(with: contact.account) else { continue }
             do {
-                let envelope = try cipher.seal(presence, for: contact.account)
+                let envelope = try cipher.seal(presence, for: contact.account, ephemeral: true)
                 messages.append(EphemeralMessage(to: contact.account, accessKey: contact.accessKey, envelope: envelope))
                 addressed.append(contact.account)
             } catch SessionError.identityChanged {
@@ -695,6 +724,7 @@ public actor Messenger {
         let bundle = try await relay.preKeyBundle(for: recipient)
         guard bundle.accountId == recipient else { throw SessionError.invalidBundle("accountId") }
         try cipher.processBundle(bundle)  // back on the actor
+        learnEnvelopeKey(from: bundle)
     }
 
     // MARK: Attachments (§7, §4.9)
@@ -797,7 +827,8 @@ public actor Messenger {
     private func process(_ envelope: RelayEnvelope, droppingBlocked: Bool) async -> InboundResult {
         let sealed: BRPSealedContent
         do {
-            sealed = try SealedEnvelope.open(envelope.envelope, with: try store.identityKeyPair(context: NullContext()))
+            sealed = try SealedEnvelope.open(
+                envelope.envelope, with: try store.identityKeyPair(context: NullContext()), opener: envelopeKeys.opener)
         } catch let error as SealedEnvelopeError {
             return .dropped(.envelope(error))
         } catch {
@@ -905,7 +936,7 @@ public actor Messenger {
     }
 
     private func retryPendingSetup() async {
-        guard !account.pendingSetup.isDisjoint(with: .relayOnly) else { return }
+        guard !account.pendingSetup.isDisjoint(with: .relayOnly) || envelopeKeyDue else { return }
         try? await completePendingSetup(now: Date())
     }
 
@@ -978,6 +1009,8 @@ public actor Messenger {
             try updateAccount { $0.pendingSetup.remove(.publishAccessKey) }
         }
         if account.pendingSetup.contains(.replacePreKeys) {
+            // The replacement deletes the record the relay holds for us: read it first (§5.5 step 4, §6.5).
+            try await settleEnvelopeSeed()
             let generator = PreKeyGenerator(store: store)
             try await relay.uploadKeys(
                 KeyUploadRequest(
@@ -988,6 +1021,8 @@ public actor Messenger {
                     replaceAll: true))
             try updateAccount { $0.pendingSetup.remove(.replacePreKeys) }
         }
+        // After the key replacement, which clears the relay's record (§6.5).
+        try await publishEnvelopeKey()
     }
 
     private func maintainPreKeys(now: Date) async throws {
@@ -1033,7 +1068,7 @@ public actor Messenger {
         }
     }
 
-    /// Forgets a contact's session and identity (ghost mode `wipe_contact`, §8.2).
+    /// Forgets a contact's session, identity and envelope key (ghost mode `wipe_contact`, §8.2).
     public func forgetContact(_ contact: AccountId) throws {
         try store.deleteContact(contact)
     }

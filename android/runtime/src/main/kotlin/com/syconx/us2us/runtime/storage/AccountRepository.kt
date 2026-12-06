@@ -6,6 +6,7 @@ import com.syconx.us2us.core.AuthToken
 import com.syconx.us2us.core.messenger.LocalAccount
 import com.syconx.us2us.core.messenger.PendingSetup
 import com.syconx.us2us.core.profile.ProfilePicture
+import com.syconx.us2us.core.session.EnvelopeSeed
 import com.syconx.us2us.core.username.Username
 import org.json.JSONArray
 import org.json.JSONException
@@ -99,6 +100,8 @@ internal object LocalAccountCodec {
             .put("pendingSetup", JSONArray(account.pendingSetup.map { it.name }.sorted()))
         // Only while a token rotation's outcome is unknown (§5.5 step 3.4); absent otherwise.
         account.pendingAuthToken?.let { json.put("pendingAuthToken", base64(it.toBytes())) }
+        // The secret of the envelope key (§6.5), once made. Builds from before it ignore both keys.
+        account.envelopeSeed?.let { json.put("envelopeSeed", base64(it.toBytes())).put("envelopeSeedCreatedAt", it.createdAt) }
         return json.toString().toByteArray(Charsets.UTF_8)
     }
 
@@ -120,6 +123,11 @@ internal object LocalAccountCodec {
             avatarVersion = json.getLong("avatarVersion"),
             pendingSetup = (0 until pending.length()).mapTo(LinkedHashSet()) { PendingSetup.valueOf(pending.getString(it)) },
             pendingAuthToken = if (json.isNull("pendingAuthToken")) null else AuthToken(unbase64(json.getString("pendingAuthToken"))),
+            envelopeSeed = if (json.isNull("envelopeSeed")) {
+                null
+            } else {
+                EnvelopeSeed(unbase64(json.getString("envelopeSeed")), json.getLong("envelopeSeedCreatedAt"))
+            },
         )
     }
 

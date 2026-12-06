@@ -187,6 +187,29 @@ final class EncryptedDatabase: @unchecked Sendable {
     ///   decryption state is then committed first, also inside a savepoint,
     ///   so a write built on staged state can never be overtaken by it.
     func write<T>(protocolStore: Bool, _ body: (SQLiteConnection) throws -> T) throws -> T {
+        try write(flush: protocolStore ? .protocolStore : .scoped, body)
+    }
+
+    /// Runs `body` like ``write(_:)``, but never takes staged decryption
+    /// state along, not even inside a staging scope: for writes that hold on
+    /// their own whether or not the message being received is ever stored
+    /// (a contact's envelope key, PROTOCOL.md §6.5).
+    func writeDetached<T>(_ body: (SQLiteConnection) throws -> T) throws -> T {
+        try write(flush: .never, body)
+    }
+
+    /// When a write commits staged decryption state first.
+    private enum Flush {
+        /// Never (``writeDetached(_:)``).
+        case never
+        /// When the transaction opens inside a staging scope.
+        case scoped
+        /// Always, also in a savepoint: the protocol store itself writes.
+        case protocolStore
+    }
+
+    private func write<T>(flush: Flush, _ body: (SQLiteConnection) throws -> T) throws -> T {
+        let protocolStore = flush == .protocolStore
         lock.lock()
         defer { lock.unlock() }
         guard let connection else { throw StorageError.closed }
@@ -201,7 +224,7 @@ final class EncryptedDatabase: @unchecked Sendable {
         }
         depth = 1
         do {
-            try flushParticipant(connection, protocolStore: protocolStore)
+            if flush != .never { try flushParticipant(connection, protocolStore: protocolStore) }
             let result = try body(connection)
             try connection.execute("COMMIT")
             depth = 0

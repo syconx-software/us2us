@@ -45,6 +45,7 @@ public final class InMemoryProtocolStore: ProtocolStore {
         var kyberPreKeys: [UInt32: KyberEntry] = [:]
         var lastResortUses: Set<LastResortUse> = []
         var sessions: [AccountId: Data] = [:]
+        var envelopeKeys: [AccountId: StoredEnvelopeKey] = [:]
         var nextKeyIds: [PreKeyIdSpace: UInt32] = [.oneTime: 1, .signed: 1, .kyber: 1]
     }
 
@@ -366,6 +367,37 @@ public final class InMemoryProtocolStore: ProtocolStore {
         state.withLock { state in
             state.sessions[account] = nil
             state.identities[account] = nil
+            state.envelopeKeys[account] = nil
         }
+    }
+
+    // MARK: Envelope keys (§6.5)
+
+    public func envelopeKey(for account: AccountId) throws -> StoredEnvelopeKey? {
+        state.withLock { state in
+            guard let identity = state.identities[account]?.key, let pinned = state.envelopeKeys[account],
+                pinned.identityKey == identity
+            else { return nil }
+            return pinned
+        }
+    }
+
+    @discardableResult
+    public func pinEnvelopeKey(
+        _ publicKey: Data, createdAt: UInt64, identity: IdentityKey, for account: AccountId
+    ) throws -> Bool {
+        let key = identity.serialize()
+        return state.withLock { state in
+            if let pinned = state.envelopeKeys[account], pinned.identityKey == key, pinned.createdAt >= createdAt {
+                return false
+            }
+            state.envelopeKeys[account] = StoredEnvelopeKey(
+                identityKey: key, publicKey: Data(publicKey), createdAt: createdAt)
+            return true
+        }
+    }
+
+    public func unpinEnvelopeKey(for account: AccountId) throws {
+        state.withLock { _ = $0.envelopeKeys.removeValue(forKey: account) }
     }
 }

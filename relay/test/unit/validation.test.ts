@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '../../server/lib/errors'
-import { accessKeyHashBody, envelopeIds, ephemeralBatch, keyUploadRequest, registrationRequest } from '../../server/lib/validation'
+import { accessKeyHashBody, envelopeIds, envelopeKeyRecord, ephemeralBatch, keyUploadRequest, registrationRequest } from '../../server/lib/validation'
 import { b64u, registrationBody } from '../support/client'
 
 const pow = { token: 't', nonce: '1' }
@@ -71,5 +71,53 @@ describe('other bodies', () => {
     expect(rejects(() => ephemeralBatch({ messages: [item({ envelope: b64u(randomBytes(4097)) })] }))).toContain('messages[0].envelope')
     rejects(() => ephemeralBatch({ messages: [item({ envelope: '' })] }))
     rejects(() => ephemeralBatch({ messages: ['x'] }))
+  })
+})
+
+describe('envelopeKeyRecord', () => {
+  const record = (overrides: Record<string, unknown> = {}) =>
+    ({ publicKey: b64u(randomBytes(1216)), createdAt: 1_796_500_000_000, signature: b64u(randomBytes(64)), ...overrides })
+
+  it('decodes a record of the exact sizes and ignores unknown fields', () => {
+    const body = record({ futureField: { nested: true } })
+    const parsed = envelopeKeyRecord(body)
+    expect(parsed).toEqual({
+      publicKey: Buffer.from(body.publicKey as string, 'base64url'),
+      createdAt: 1_796_500_000_000,
+      signature: Buffer.from(body.signature as string, 'base64url'),
+    })
+    expect(parsed.publicKey).toHaveLength(1216)
+    expect(parsed.signature).toHaveLength(64)
+    expect(envelopeKeyRecord(record({ createdAt: 1 })).createdAt).toBe(1)
+    expect(envelopeKeyRecord(record({ createdAt: 2 ** 53 - 1 })).createdAt).toBe(Number.MAX_SAFE_INTEGER)
+  })
+
+  it('refuses public keys and signatures of any other length or encoding', () => {
+    for (const length of [0, 32, 1184, 1215, 1217, 1569]) {
+      expect(rejects(() => envelopeKeyRecord(record({ publicKey: b64u(randomBytes(length)) })))).toContain('publicKey')
+    }
+    for (const length of [0, 63, 65]) {
+      expect(rejects(() => envelopeKeyRecord(record({ signature: b64u(randomBytes(length)) })))).toContain('signature')
+    }
+    const key = b64u(randomBytes(1216))
+    // Padded, foreign characters, standard base64 (padded too), not a string.
+    for (const encoded of [`${key}=`, key.replace(/^./, '+'), Buffer.from(key, 'base64url').toString('base64'), 1216, null]) {
+      expect(rejects(() => envelopeKeyRecord(record({ publicKey: encoded })))).toContain('publicKey')
+    }
+  })
+
+  it('refuses a createdAt that is not an integer in 1..2^53-1', () => {
+    for (const createdAt of [0, -1, 1.5, 2 ** 53, 2 ** 64, Number.NaN, '1796500000000', null, true, [1]]) {
+      expect(rejects(() => envelopeKeyRecord(record({ createdAt }))), String(createdAt)).toContain('createdAt')
+    }
+  })
+
+  it('requires every field and an object body', () => {
+    for (const field of ['publicKey', 'createdAt', 'signature']) {
+      const body = record()
+      delete (body as Record<string, unknown>)[field]
+      expect(rejects(() => envelopeKeyRecord(body))).toContain(field)
+    }
+    for (const body of [null, [], 'x', 1, undefined]) expect(rejects(() => envelopeKeyRecord(body))).toContain('body')
   })
 })

@@ -631,7 +631,10 @@ class AppRuntime(
     /**
      * Unlocks with the six-digit code. Wrong codes are counted before they are checked; after two,
      * increasing delays apply. If the optional "wipe after 10" fires, everything is erased and the
-     * error is `UnlockError.Vault(VaultError.Wiped)`.
+     * error is `UnlockError.Vault(VaultError.Wiped)`. When quick unlock is on but its biometric wrap
+     * must be made again (an enrollment change, a key problem, or the RSA wrap of an earlier
+     * version), the biometric prompt shows once before the app opens; skipping it opens the app
+     * just the same.
      */
     suspend fun unlock(code: String) = withContext(main) {
         settleUnlockInFlight()
@@ -640,6 +643,7 @@ class AppRuntime(
         leftDuringWork = false
         try {
             val key = vault.unlock(code)
+            rearmQuickUnlock(key)
             openSession(key)
         } catch (e: Throwable) {
             withContext(NonCancellable) {
@@ -662,6 +666,18 @@ class AppRuntime(
         } catch (e: Throwable) {
             withContext(NonCancellable) { settleAfterFailedUnlock() }
             throw e
+        }
+    }
+
+    /** Re-arms quick unlock after a code unlock; a failure there never turns the correct code into a refusal. */
+    private suspend fun rearmQuickUnlock(key: SecretKeyMaterial) {
+        try {
+            vault.rearmQuickUnlock(key, strings.string(RuntimeString.BIOMETRIC_REASON), strings.string(RuntimeString.BIOMETRIC_USE_CODE))
+        } catch (e: CancellationException) {
+            key.wipe()
+            throw e
+        } catch (e: Exception) {
+            RuntimeLog.lifecycle.notice("quick unlock not re-armed", e.logLabel)
         }
     }
 
@@ -1223,11 +1239,15 @@ class AppRuntime(
 
     // MARK: Security settings
 
-    /** A counted attempt: a wrong code updates [unlockStatus]; if the optional wipe fires, everything is erased. */
+    /**
+     * A counted attempt: a wrong code updates [unlockStatus]; if the optional wipe fires, everything
+     * is erased. After the code the biometric prompt authorizes the new key; without a match quick
+     * unlock stays off (`UnlockError.Biometric`).
+     */
     suspend fun enableQuickUnlock(code: String) = withContext(main) {
         requireUnlocked()
         try {
-            vault.enableQuickUnlock(code)
+            vault.enableQuickUnlock(code, strings.string(RuntimeString.BIOMETRIC_REASON), strings.string(RuntimeString.BIOMETRIC_USE_CODE))
         } catch (e: UnlockException) {
             if (e.error == UnlockError.Vault(VaultError.Wiped)) {
                 erasedByWrongCodes()

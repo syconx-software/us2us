@@ -51,6 +51,12 @@ interface ProtocolStorage {
     fun removeAllSessions(name: String)
     fun sessionDeviceIds(name: String): List<Int>
 
+    // Pinned envelope keys of contacts (PROTOCOL.md §6.5), keyed by address name.
+
+    fun loadEnvelopeKey(name: String): StoredEnvelopeKey?
+    fun storeEnvelopeKey(name: String, key: StoredEnvelopeKey)
+    fun removeEnvelopeKey(name: String)
+
     // Next key ids to hand out, so ids are never reused while the relay may still serve them.
 
     fun loadKeyIdCounters(): KeyIdCounters?
@@ -75,5 +81,12 @@ class StoredIdentity(
 )
 
 class StoredKyberPreKey(val id: Int, val record: ByteArray, val lastResort: Boolean)
+
+/**
+ * A contact's verified envelope key (PROTOCOL.md §6.5): the X-Wing [publicKey] of the record
+ * signed by [identityKey] at [createdAt]. It is used only while [identityKey] is the contact's
+ * stored identity key.
+ */
+class StoredEnvelopeKey(val identityKey: ByteArray, val publicKey: ByteArray, val createdAt: Long)
 
 data class KeyIdCounters(val nextPreKeyId: Int, val nextSignedPreKeyId: Int, val nextKyberPreKeyId: Int)

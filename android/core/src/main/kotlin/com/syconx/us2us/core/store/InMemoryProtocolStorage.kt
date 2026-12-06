@@ -17,6 +17,7 @@ class InMemoryProtocolStorage : ProtocolStorage {
     private val kyberPreKeys = HashMap<Int, StoredKyberPreKey>()
     private val kyberBaseKeys = HashMap<Int, MutableSet<String>>()
     private val sessions = HashMap<Pair<String, Int>, ByteArray>()
+    private val envelopeKeys = HashMap<String, StoredEnvelopeKey>()
     private var counters: KeyIdCounters? = null
 
     override fun loadIdentity(name: String) = synchronized(lock) { identities[name] }
@@ -53,6 +54,10 @@ class InMemoryProtocolStorage : ProtocolStorage {
     override fun removeSession(name: String, deviceId: Int) = synchronized(lock) { sessions.remove(name to deviceId); Unit }
     override fun removeAllSessions(name: String) = synchronized(lock) { sessions.keys.removeAll { it.first == name }; Unit }
     override fun sessionDeviceIds(name: String) = synchronized(lock) { sessions.keys.filter { it.first == name }.map { it.second } }
+
+    override fun loadEnvelopeKey(name: String) = synchronized(lock) { envelopeKeys[name] }
+    override fun storeEnvelopeKey(name: String, key: StoredEnvelopeKey) = synchronized(lock) { envelopeKeys[name] = key }
+    override fun removeEnvelopeKey(name: String) = synchronized(lock) { envelopeKeys.remove(name); Unit }
 
     override fun loadKeyIdCounters() = synchronized(lock) { counters }
     override fun storeKeyIdCounters(counters: KeyIdCounters) = synchronized(lock) { this.counters = counters }

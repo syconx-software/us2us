@@ -281,6 +281,11 @@ public final class RelayClient: Sendable {
         try await perform(request("PUT", "keys", auth: true, body: try encode(upload)))
     }
 
+    /// Publishes this account's signed envelope key (§4.5, §6.5), replacing any earlier one.
+    public func publishEnvelopeKey(_ record: EnvelopeKeyEntity) async throws {
+        try await perform(request("PUT", "keys/envelope", auth: true, body: try encode(record)))
+    }
+
     public func keyStatus() async throws -> KeyStatus {
         try await json(request("GET", "keys/status", auth: true))
     }

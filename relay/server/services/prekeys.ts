@@ -1,8 +1,9 @@
 import { randomInt } from 'node:crypto'
 import { and, asc, count, eq, gte, lt, max, min, type SQL } from 'drizzle-orm'
 import type { Database, Db } from '../db/client'
-import { accounts, oneTimePreKeys, PRE_KEY_EC, PRE_KEY_KYBER } from '../db/schema'
-import type { KeyUploadRequest, OneTimePreKey, SignedKey } from '../lib/validation'
+import { accounts, envelopeKeys, oneTimePreKeys, PRE_KEY_EC, PRE_KEY_KYBER } from '../db/schema'
+import type { EnvelopeKey, KeyUploadRequest, OneTimePreKey, SignedKey } from '../lib/validation'
+import { envelopeKeyColumns } from './envelope-keys'
 
 /** The relay keeps at most this many one-time keys of each kind per account (§4.5). */
 export const MAX_STORED_ONE_TIME_KEYS = 200
@@ -20,6 +21,7 @@ export interface PreKeyBundle {
   signedPreKey: SignedKey
   kyberPreKey: SignedKey
   oneTimePreKey: OneTimePreKey | null
+  envelopeKey: EnvelopeKey | null
 }
 
 /**
@@ -58,7 +60,12 @@ function fresh<T extends { keyId: number }>(keys: T[], stored: Set<number>): T[]
 export class PreKeyStore {
   constructor(private readonly database: Database) {}
 
-  /** Applies a `PUT /v1/keys` request; returns false if the account is gone. */
+  /**
+   * Applies a `PUT /v1/keys` request; returns false if the account is gone.
+   * `replaceAll` (a restore) also deletes the envelope key record (§4.5): the
+   * restored app publishes it again if it can open version 2 envelopes, and
+   * an app that cannot must not be sent any.
+   */
   async upload(accountId: Buffer, request: KeyUploadRequest): Promise<boolean> {
     return this.database.transaction(async (tx) => {
       const [account] = await tx.select({ id: accounts.id }).from(accounts)
@@ -67,6 +74,7 @@ export class PreKeyStore {
 
       if (request.replaceAll) {
         await tx.delete(oneTimePreKeys).where(eq(oneTimePreKeys.accountId, accountId))
+        await tx.delete(envelopeKeys).where(eq(envelopeKeys.accountId, accountId))
       }
       const { signedPreKey: signed, kyberLastResortKey: lastResort } = request
       if (signed || lastResort) {
@@ -110,11 +118,15 @@ export class PreKeyStore {
    * Kyber last-resort key is returned and kept. With `oneTime` false (the
    * target's budget of one-time keys is spent) nothing is consumed: the
    * bundle has the signed and last-resort keys only, as when none are left.
+   * The envelope key record, if any, comes with the account row (one join).
    */
   async claimBundle(accountId: Buffer, oneTime = true): Promise<PreKeyBundle | null> {
     return this.database.transaction(async (tx) => {
-      const [account] = await tx.select().from(accounts).where(eq(accounts.id, accountId)).limit(1)
-      if (!account) return null
+      const [row] = await tx.select({ account: accounts, envelopeKey: envelopeKeyColumns }).from(accounts)
+        .leftJoin(envelopeKeys, eq(envelopeKeys.accountId, accounts.id))
+        .where(eq(accounts.id, accountId)).limit(1)
+      if (!row) return null
+      const { account, envelopeKey } = row
       const ec = oneTime ? await claim(tx, accountId, PRE_KEY_EC) : null
       const kyber = oneTime ? await claim(tx, accountId, PRE_KEY_KYBER) : null
       return {
@@ -129,6 +141,7 @@ export class PreKeyStore {
           ? { keyId: kyber.keyId, publicKey: kyber.publicKey, signature: kyber.signature }
           : { keyId: account.kyberLastResortKeyId, publicKey: account.kyberLastResortKey, signature: account.kyberLastResortSignature },
         oneTimePreKey: ec ? { keyId: ec.keyId, publicKey: ec.publicKey } : null,
+        envelopeKey,
       }
     })
   }

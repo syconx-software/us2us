@@ -63,6 +63,40 @@ public nonisolated struct BRPSealedContent: Sendable {
   /// normalized username; set ONLY while our request is pending (§6.3, §6.4)
   public var senderUsername: String = String()
 
+  /// the sender's signed envelope key (§6.5); never in ephemeral envelopes
+  public var senderEnvelopeKey: BRPEnvelopeKey {
+    get {_senderEnvelopeKey ?? BRPEnvelopeKey()}
+    set {_senderEnvelopeKey = newValue}
+  }
+  /// Returns true if `senderEnvelopeKey` has been explicitly set.
+  public var hasSenderEnvelopeKey: Bool {self._senderEnvelopeKey != nil}
+  /// Clears the value of `senderEnvelopeKey`. Subsequent reads from it will return its default value.
+  public mutating func clearSenderEnvelopeKey() {self._senderEnvelopeKey = nil}
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _senderEnvelopeKey: BRPEnvelopeKey? = nil
+}
+
+/// The X-Wing public key a client opens sealed envelope v2 with, signed by its
+/// identity key (docs/PROTOCOL.md §6.5). Carried in SealedContent and served by
+/// the relay as JSON (§4.5).
+public nonisolated struct BRPEnvelopeKey: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// 1216 bytes, X-Wing (X25519 + ML-KEM-768)
+  public var publicKey: Data = Data()
+
+  /// ms since epoch; the newer of two valid records wins
+  public var createdAt: UInt64 = 0
+
+  /// 64 bytes, XEdDSA by the identity key over the §6.5 message
+  public var signature: Data = Data()
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -1231,6 +1265,9 @@ public nonisolated struct BRPAccountBackup: Sendable {
   /// "Show in search" is off (§8.10); false = on, the default
   public var avatarSearchOff: Bool = false
 
+  /// 32 bytes, the X-Wing seed of sealed envelope v2 (§6.5); absent in older backups
+  public var envelopeKeySeed: Data = Data()
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -1885,7 +1922,7 @@ fileprivate nonisolated let _protobuf_package = "brp.v1"
 
 nonisolated extension BRPSealedContent: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".SealedContent"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}sender_account_id\0\u{3}sender_device_id\0\u{1}type\0\u{1}ciphertext\0\u{3}sender_username\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}sender_account_id\0\u{3}sender_device_id\0\u{1}type\0\u{1}ciphertext\0\u{3}sender_username\0\u{3}sender_envelope_key\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -1898,12 +1935,17 @@ nonisolated extension BRPSealedContent: SwiftProtobuf.Message, SwiftProtobuf._Me
       case 3: try { try decoder.decodeSingularUInt32Field(value: &self.type) }()
       case 4: try { try decoder.decodeSingularBytesField(value: &self.ciphertext) }()
       case 5: try { try decoder.decodeSingularStringField(value: &self.senderUsername) }()
+      case 6: try { try decoder.decodeSingularMessageField(value: &self._senderEnvelopeKey) }()
       default: break
       }
     }
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
     if !self.senderAccountID.isEmpty {
       try visitor.visitSingularBytesField(value: self.senderAccountID, fieldNumber: 1)
     }
@@ -1919,6 +1961,9 @@ nonisolated extension BRPSealedContent: SwiftProtobuf.Message, SwiftProtobuf._Me
     if !self.senderUsername.isEmpty {
       try visitor.visitSingularStringField(value: self.senderUsername, fieldNumber: 5)
     }
+    try { if let v = self._senderEnvelopeKey {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 6)
+    } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -1928,6 +1973,47 @@ nonisolated extension BRPSealedContent: SwiftProtobuf.Message, SwiftProtobuf._Me
     if lhs.type != rhs.type {return false}
     if lhs.ciphertext != rhs.ciphertext {return false}
     if lhs.senderUsername != rhs.senderUsername {return false}
+    if lhs._senderEnvelopeKey != rhs._senderEnvelopeKey {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension BRPEnvelopeKey: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".EnvelopeKey"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}public_key\0\u{3}created_at\0\u{1}signature\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularBytesField(value: &self.publicKey) }()
+      case 2: try { try decoder.decodeSingularUInt64Field(value: &self.createdAt) }()
+      case 3: try { try decoder.decodeSingularBytesField(value: &self.signature) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.publicKey.isEmpty {
+      try visitor.visitSingularBytesField(value: self.publicKey, fieldNumber: 1)
+    }
+    if self.createdAt != 0 {
+      try visitor.visitSingularUInt64Field(value: self.createdAt, fieldNumber: 2)
+    }
+    if !self.signature.isEmpty {
+      try visitor.visitSingularBytesField(value: self.signature, fieldNumber: 3)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: BRPEnvelopeKey, rhs: BRPEnvelopeKey) -> Bool {
+    if lhs.publicKey != rhs.publicKey {return false}
+    if lhs.createdAt != rhs.createdAt {return false}
+    if lhs.signature != rhs.signature {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -3584,7 +3670,7 @@ nonisolated extension BRPAvatarPhoto: SwiftProtobuf.Message, SwiftProtobuf._Mess
 
 nonisolated extension BRPAccountBackup: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".AccountBackup"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}version\0\u{3}account_id\0\u{3}auth_token\0\u{3}identity_key_pair\0\u{3}registration_id\0\u{1}username\0\u{3}display_name\0\u{3}access_key\0\u{1}contacts\0\u{3}created_at\0\u{1}avatar\0\u{3}avatar_search_off\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}version\0\u{3}account_id\0\u{3}auth_token\0\u{3}identity_key_pair\0\u{3}registration_id\0\u{1}username\0\u{3}display_name\0\u{3}access_key\0\u{1}contacts\0\u{3}created_at\0\u{1}avatar\0\u{3}avatar_search_off\0\u{3}envelope_key_seed\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -3604,6 +3690,7 @@ nonisolated extension BRPAccountBackup: SwiftProtobuf.Message, SwiftProtobuf._Me
       case 10: try { try decoder.decodeSingularUInt64Field(value: &self.createdAt) }()
       case 11: try { try decoder.decodeSingularMessageField(value: &self._avatar) }()
       case 12: try { try decoder.decodeSingularBoolField(value: &self.avatarSearchOff) }()
+      case 13: try { try decoder.decodeSingularBytesField(value: &self.envelopeKeySeed) }()
       default: break
       }
     }
@@ -3650,6 +3737,9 @@ nonisolated extension BRPAccountBackup: SwiftProtobuf.Message, SwiftProtobuf._Me
     if self.avatarSearchOff != false {
       try visitor.visitSingularBoolField(value: self.avatarSearchOff, fieldNumber: 12)
     }
+    if !self.envelopeKeySeed.isEmpty {
+      try visitor.visitSingularBytesField(value: self.envelopeKeySeed, fieldNumber: 13)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -3666,6 +3756,7 @@ nonisolated extension BRPAccountBackup: SwiftProtobuf.Message, SwiftProtobuf._Me
     if lhs.createdAt != rhs.createdAt {return false}
     if lhs._avatar != rhs._avatar {return false}
     if lhs.avatarSearchOff != rhs.avatarSearchOff {return false}
+    if lhs.envelopeKeySeed != rhs.envelopeKeySeed {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

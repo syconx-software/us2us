@@ -1,0 +1,80 @@
+{
+ "what": "pqkit (Rust) through its UniFFI Swift bindings: the X-Wing HPKE of sealed envelope v2 (docs/PROTOCOL.md §6.5), called only by Us2usAppCore/Sources/Us2usRuntime/Crypto/PqKitEnvelopeKem.swift. Us2usKit defines the EnvelopeKem protocol and stays free of it.",
+ "repository": "this repository, pqkit/ (pqkit 0.1.0)",
+ "commit": "c6c4f7e",
+ "workingTree": "pqkit/ was not yet committed when it was built (pqkit/dist/MANIFEST.txt: \"uncommitted changes in pqkit/\")",
+ "manifest": "every file below has the size and SHA-256 that pqkit/dist/MANIFEST.txt of the build lists for apple/<path> (Swift/PqKit.swift is apple/swift/PqKit.swift there); copied byte for byte with cp -R, symbolic links of the macOS framework kept as links",
+ "build": {
+  "command": "pqkit/scripts/build.sh apple (static libraries, xcrun strip -S, one static PqKitFFI.framework per platform joined with xcodebuild -create-xcframework; Swift from UniFFI's library mode)",
+  "built": "2026-12-05T21:31:43Z",
+  "rustc": "1.99.1 (58cf8f9c3 2026-10-13)",
+  "uniffi": "0.32.2",
+  "crates": "hpke 0.15.1, x-wing 0.1.1, ml-kem 0.3.4, x25519-dalek 3.0.0, curve25519-dalek 5.0.0, subtle 2.6.1 (pqkit/Cargo.lock)",
+  "minimum": "iOS 17, macOS 14",
+  "slices": [
+   "ios-arm64",
+   "ios-arm64_x86_64-simulator",
+   "macos-arm64_x86_64"
+  ],
+  "swift": "module PqKit (Swift/PqKit.swift, generated, unmodified), C module PqKitFFI (the framework's Modules/module.modulemap)"
+ },
+ "license": "pqkit: MIT OR Apache-2.0. The libraries also contain BSD-3-Clause code (x25519-dalek, curve25519-dalek, subtle) and the MPL-2.0 UniFFI runtime, used unmodified; the app shows all of them (App/Resources/Licenses/LICENSE.pqkit.txt).",
+ "files": {
+  "PqKitFFI.xcframework/Info.plist": {
+   "sha256": "0ad57a31ea867ff81a982d59449073388c8898f09f9bfdceb5dac76029acf3fc",
+   "bytes": 1602
+  },
+  "PqKitFFI.xcframework/ios-arm64/PqKitFFI.framework/Headers/PqKitFFI.h": {
+   "sha256": "4e339da847ccd070579ce4def969ce878178c066063eb60b5c3ccfb339aea04a",
+   "bytes": 22295
+  },
+  "PqKitFFI.xcframework/ios-arm64/PqKitFFI.framework/Info.plist": {
+   "sha256": "a6977a8dde62121d35a61557c6cf63dd72291abdb18492a64ac1c2009645f287",
+   "bytes": 586
+  },
+  "PqKitFFI.xcframework/ios-arm64/PqKitFFI.framework/Modules/module.modulemap": {
+   "sha256": "3cdf61180a5a77f3a9de6ca60893714ba9c1a361caed9d9d9bafaf8755de22c0",
+   "bytes": 136
+  },
+  "PqKitFFI.xcframework/ios-arm64/PqKitFFI.framework/PqKitFFI": {
+   "sha256": "d63d81b48b5f29de7f090b022a7e6a7536aac7808df12df70b23a1c2d7dae5e7",
+   "bytes": 1024200
+  },
+  "PqKitFFI.xcframework/ios-arm64_x86_64-simulator/PqKitFFI.framework/Headers/PqKitFFI.h": {
+   "sha256": "4e339da847ccd070579ce4def969ce878178c066063eb60b5c3ccfb339aea04a",
+   "bytes": 22295
+  },
+  "PqKitFFI.xcframework/ios-arm64_x86_64-simulator/PqKitFFI.framework/Info.plist": {
+   "sha256": "a6977a8dde62121d35a61557c6cf63dd72291abdb18492a64ac1c2009645f287",
+   "bytes": 586
+  },
+  "PqKitFFI.xcframework/ios-arm64_x86_64-simulator/PqKitFFI.framework/Modules/module.modulemap": {
+   "sha256": "3cdf61180a5a77f3a9de6ca60893714ba9c1a361caed9d9d9bafaf8755de22c0",
+   "bytes": 136
+  },
+  "PqKitFFI.xcframework/ios-arm64_x86_64-simulator/PqKitFFI.framework/PqKitFFI": {
+   "sha256": "738fdba068ab51a3138a517c0109a32e1400f023650ae1efea4a496b7e37ab85",
+   "bytes": 2016912
+  },
+  "PqKitFFI.xcframework/macos-arm64_x86_64/PqKitFFI.framework/Versions/A/Headers/PqKitFFI.h": {
+   "sha256": "4e339da847ccd070579ce4def969ce878178c066063eb60b5c3ccfb339aea04a",
+   "bytes": 22295
+  },
+  "PqKitFFI.xcframework/macos-arm64_x86_64/PqKitFFI.framework/Versions/A/Modules/module.modulemap": {
+   "sha256": "3cdf61180a5a77f3a9de6ca60893714ba9c1a361caed9d9d9bafaf8755de22c0",
+   "bytes": 136
+  },
+  "PqKitFFI.xcframework/macos-arm64_x86_64/PqKitFFI.framework/Versions/A/PqKitFFI": {
+   "sha256": "951b02cf8fb4dff00067a19a61567652272b88815decd70895c53b5684c517f4",
+   "bytes": 2069824
+  },
+  "PqKitFFI.xcframework/macos-arm64_x86_64/PqKitFFI.framework/Versions/A/Resources/Info.plist": {
+   "sha256": "001ec0a046c8057162db7876cb7dce2671470f2bfc9584052ad759b02e4ac3ac",
+   "bytes": 592
+  },
+  "Swift/PqKit.swift": {
+   "sha256": "b9d64129448fde5a35ab2a72a23d6a5616c44ca98bd582d5109e4dbd1f6747d1",
+   "bytes": 27498
+  }
+ }
+}

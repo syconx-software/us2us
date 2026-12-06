@@ -2,6 +2,7 @@ import { defineApiRoute, limitByAccount, requireAccount, uuidParam } from '../..
 import { encodeB64u, formatUuid } from '../../../lib/encoding'
 import { notFound } from '../../../lib/errors'
 import { useRelay } from '../../../relay'
+import { envelopeKeyJson } from '../../../services/envelope-keys'
 
 /**
  * §4.5 Fetch a pre-key bundle, consuming one EC and one Kyber one-time key.
@@ -9,6 +10,7 @@ import { useRelay } from '../../../relay'
  * (whoever asks); past it the bundle carries the signed and last-resort keys
  * only, so many accounts together cannot drain a user's one-time keys.
  * A suspended account has no bundle for anyone, so nobody starts a new chat with it.
+ * `envelopeKey` is the account's envelope key record, or null if it has none.
  */
 export default defineApiRoute({
   GET: async (event) => {
@@ -37,6 +39,7 @@ export default defineApiRoute({
         signature: encodeB64u(kyberPreKey.signature),
       },
       oneTimePreKey: oneTimePreKey && { keyId: oneTimePreKey.keyId, publicKey: encodeB64u(oneTimePreKey.publicKey) },
+      envelopeKey: envelopeKeyJson(bundle.envelopeKey),
     }
   },
 })

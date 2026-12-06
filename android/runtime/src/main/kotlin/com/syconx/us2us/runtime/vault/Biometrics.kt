@@ -45,18 +45,21 @@ data class BiometricAvailability(
 
 /**
  * A hardware-bound key that wraps the DEK and can only be used after a biometric match (PROTOCOL.md
- * §5.2 "Biometric quick unlock").
+ * §5.2 "Biometric quick unlock"). Wraps are stored in the forms of [BiometricWrap].
  */
 interface BiometricKeyProtector {
     fun availability(): BiometricAvailability
 
     /**
-     * Creates a fresh key (replacing any previous one) and returns [secret] encrypted to it. No
-     * prompt: only decrypting needs the match.
+     * Creates a fresh key (replacing the previous one; a legacy key stays until [deleteLegacyKey])
+     * and returns [secret] wrapped under it as [BiometricWrap.Format.AES_GCM]. The key needs a
+     * match to encrypt as well, so this shows the prompt with [reason] as its title and
+     * [cancelTitle] on its negative button. A wrap under the replaced key no longer opens, even
+     * when this fails.
      *
      * @throws BiometricException
      */
-    fun wrap(secret: ByteArray): ByteArray
+    suspend fun wrap(secret: ByteArray, reason: String, cancelTitle: String): ByteArray
 
     /**
      * Whether the key behind [wrapped] still exists and was not invalidated by an enrollment
@@ -66,13 +69,17 @@ interface BiometricKeyProtector {
 
     /**
      * Shows the biometric prompt with [reason] as its title and [cancelTitle] on its negative
-     * button, and decrypts [wrapped].
+     * button, and decrypts [wrapped], whichever of the [BiometricWrap] forms it has.
      *
      * @throws BiometricException
      */
     suspend fun unwrap(wrapped: ByteArray, reason: String, cancelTitle: String): ByteArray
 
+    /** Deletes every key: the current one and the legacy one. */
     fun deleteKey()
+
+    /** Deletes only the legacy key, once a wrap under the current key has replaced its wrap. */
+    fun deleteLegacyKey()
 }
 
 /** How a finished biometric prompt maps to [BiometricError]. */
@@ -108,7 +115,8 @@ object BiometricOutcomes {
 object NoBiometrics : BiometricKeyProtector {
     override fun availability() = BiometricAvailability.NONE
 
-    override fun wrap(secret: ByteArray): ByteArray = throw BiometricException(BiometricError.UNAVAILABLE)
+    override suspend fun wrap(secret: ByteArray, reason: String, cancelTitle: String): ByteArray =
+        throw BiometricException(BiometricError.UNAVAILABLE)
 
     override fun isKeyValid(wrapped: ByteArray) = false
 
@@ -116,4 +124,6 @@ object NoBiometrics : BiometricKeyProtector {
         throw BiometricException(BiometricError.UNAVAILABLE)
 
     override fun deleteKey() = Unit
+
+    override fun deleteLegacyKey() = Unit
 }

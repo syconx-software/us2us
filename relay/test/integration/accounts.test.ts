@@ -247,7 +247,7 @@ describe('lookups', () => {
   it('returns identity keys by account id', async () => {
     const { status, body } = await api.get(`/v1/accounts/${alice.accountId}/identity`, { token: bob.authToken })
     expect(status).toBe(200)
-    expect(body).toEqual({ accountId: alice.accountId, identityKey: alice.identityKey })
+    expect(body).toEqual({ accountId: alice.accountId, identityKey: alice.identityKey, envelopeKey: null })
     expect((await api.get(`/v1/accounts/${alice.accountId.toUpperCase()}/identity`, { token: bob.authToken })).body.accountId).toBe(alice.accountId)
     expect((await api.get('/v1/accounts/7e0a3f0e-6b0c-4d38-8a8b-5e7f1c2d3b4a/identity', { token: bob.authToken })).status).toBe(404)
     expect((await api.get('/v1/accounts/not-a-uuid/identity', { token: bob.authToken })).status).toBe(400)
@@ -257,7 +257,7 @@ describe('lookups', () => {
   it('looks up usernames by exact hash only', async () => {
     const { status, body } = await api.get(`/v1/directory/${alice.usernameHash}`, { token: bob.authToken })
     expect(status).toBe(200)
-    expect(body).toEqual({ accountId: alice.accountId, identityKey: alice.identityKey })
+    expect(body).toEqual({ accountId: alice.accountId, identityKey: alice.identityKey, envelopeKey: null })
     expect((await api.get(`/v1/directory/${b64u(randomBytes(32))}`, { token: bob.authToken })).status).toBe(404)
     expect((await api.get(`/v1/directory/${alice.usernameHash.slice(0, 20)}`, { token: bob.authToken })).status).toBe(400)
   })

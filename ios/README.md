@@ -20,6 +20,7 @@ ios/
     Vendor -> ../Vendor        committed symlink (SwiftPM forbids target paths outside the package)
     Sources/Us2usKit/          the kit (see "Module tour")
     Tests/Us2usKitTests/       unit, session, tamper, fake-relay, live-relay and test-vector tests
+  Us2usAppCore/Vendor/PqKit/   pqkit for sealed envelope v2, committed (see "Sealed envelope v2 and pqkit")
 ```
 
 ## Requirements
@@ -126,7 +127,9 @@ that xcodebuild runs after a failure.) The suite uses Swift Testing and covers:
   file system, so no copy step is needed) and verify every category present in
   `spec/test-vectors/kotlin/`; missing Kotlin categories are reported as skipped.
   Files are only rewritten when their content changes; `sealed.json` (HPKE is
-  randomized) is kept while it still verifies. A failing Kotlin category after
+  randomized) is kept while it still verifies. `sealed-v2.json` needs pqkit,
+  so `Us2usAppCore`'s `SealedV2VectorTests` writes and verifies it (Us2usKit
+  tests envelope v2 with `FakeEnvelopeKem`, which has X-Wing's sizes but is no KEM). A failing Kotlin category after
   a spec change usually means one side has not regenerated yet; that is the
   point of the check.
 
@@ -212,6 +215,7 @@ itself is fully tested with `InMemoryDeviceSecretProvider`.
 | Protocol store protocol + in-memory reference | `Store/*` | §5 |
 | Content padding, builders, limits, LWW settings | `Content/*` | §5.1, brp.proto |
 | Sessions, sealed envelope, sender verification, message requests | `Session/*` | §5, §6 |
+| Sealed envelope v2: KEM protocol, seed, signed envelope keys, v1/v2 choice | `Session/EnvelopeKem.swift`, `EnvelopeKeyRecord.swift`, `EnvelopeKeys.swift`, `Messenger/Messenger+EnvelopeKeys.swift` | §6.5 |
 | Presence ("active now": eligibility, tracker, labels) | `Session/Presence.swift` | §8.6 |
 | Contact profiles (complete updates, username claims) | `Session/ContactProfile.swift` | §3.3, §8.7 |
 | Profile pictures (checks), avatar records for search (KDF, AES-GCM, padding) | `Profile/ProfilePicture.swift`, `Profile/AvatarRecord.swift`, `Messenger/Messenger+Avatar.swift` | §4.12, §8.9, §8.10 |
@@ -307,7 +311,8 @@ core's `UsernameRules`; both are tested against the same case table,
   exists in `en` and `tr`; English is the fallback. The app keeps its own
   String Catalog for its UI.
 * **Licences**: ship `Vendor/LICENSE.libsignal` and
-  `Vendor/acknowledgments-ios.plist` in the app's acknowledgements (AGPL-3.0-only).
+  `Vendor/acknowledgments-ios.plist` in the app's acknowledgements (AGPL-3.0-only),
+  and pqkit's `LICENSE.pqkit.txt` (`ios/App/Resources/Licenses`).
 
 ## Upgrading libsignal
 
@@ -328,6 +333,72 @@ upgrade deliberately and together with Android:
    PROTOCOL.md §2, and make sure both test-vector directories still verify.
 5. If the Xcode used by Signal's release runner is newer than yours, linking
    may fail on the LTO bitcode; use a current Xcode.
+
+## Sealed envelope v2 and pqkit
+
+Envelope v2 (PROTOCOL.md §6.5) keeps the sender hidden from the relay also
+against someone who records traffic today and has a quantum computer later.
+v1 seals to the recipient's X25519 identity key (libsignal HPKE); v2 is
+`0x02 ‖ enc (1120) ‖ ciphertext`, HPKE with X-Wing (X25519 + ML-KEM-768),
+info `BRP/sealed/v2` and aad `0x02 ‖ recipient account id`: 1087 bytes more
+than v1. Receivers dispatch on the first byte, so both stay readable.
+
+* Every account has a 32-byte envelope seed, saved with `LocalAccount` before
+  it is used and carried in the account backup (field 13). Its public key is
+  signed with the identity key (record `BRP/envelope-key/v1` ‖ account ‖
+  createdAt ‖ key), published with `PUT /v1/keys/envelope` once per process,
+  and also sent in-band: in every non-ephemeral PreKey envelope and the first
+  non-ephemeral envelope to each contact.
+* A contact's record is pinned (`envelope_keys`, schema v13) only if its
+  signature verifies under the identity key stored for that contact, and is
+  used only while that identity stays. A valid record pins when nothing is
+  pinned, when it is newer, or when it has the pinned key (the newest time
+  is kept); a valid older record with another key unpins (v1 is safe). In a
+  message, an invalid or unparsable record unpins too, and so does a PreKey
+  message without one (other than typing, presence or a live-location tick):
+  that app cannot open v2. An absent or invalid record from the relay
+  changes nothing. Pin writes never commit staged inbound ratchet state
+  (`EncryptedDatabase.writeDetached`).
+* Before the restore's key replacement deletes it, and before publishing,
+  the app reads the record the relay holds for its own account and dates its
+  seed after it (1 ms after another key, never more than 24 h ahead of now;
+  a record not signed by our identity or dated beyond 24 h counts as none).
+  The new time is saved before it is used, so a restored key supersedes the
+  old phone's even if that phone's clock ran ahead. If the lookup fails, the
+  key replacement stays pending and is retried.
+* v2 goes to contacts with a pin, v1 to everyone else; an ephemeral v2
+  envelope over 4 KiB goes as v1. Without pqkit (or if its self-test fails)
+  the app publishes nothing, pins nothing, sends v1 and is never sent v2.
+
+**pqkit** (`Us2usAppCore/Vendor/PqKit`, provenance in `SOURCE.json`) is the
+us2us apps' own Rust library (`pqkit/` in this repository) on the
+`hpke`, `x-wing` and `ml-kem` crates, vendored as built: the static
+`PqKitFFI.xcframework` (iOS, simulator, macOS) and its generated UniFFI
+`Swift/PqKit.swift`, unmodified. It is a dependency because libsignal has no
+X-Wing HPKE, and because Android links the same library, so both apps produce
+and open the same bytes (`spec/test-vectors/{swift,kotlin}/sealed-v2.json`).
+Only `Us2usRuntime` links it (`Crypto/PqKitEnvelopeKem.swift`, loaded once and
+handed to every messenger as `Messenger.Configuration.envelopeKem` by
+`RelayBackendFactory`); `Us2usKit` only defines the `EnvelopeKem` protocol.
+Licences: MIT OR Apache-2.0, with BSD-3-Clause (dalek, subtle) and MPL-2.0
+(UniFFI runtime) code inside; the app shows `LICENSE.pqkit.txt`.
+
+Updating the vendored copy:
+
+1. Build it: `pqkit/scripts/build.sh apple` (needs the Rust iOS targets);
+   the output is `pqkit/dist/apple/` with `pqkit/dist/MANIFEST.txt`.
+2. Replace `Vendor/PqKit/PqKitFFI.xcframework` with
+   `pqkit/dist/apple/PqKitFFI.xcframework` (`cp -R`, keeping the macOS
+   framework's symbolic links) and `Vendor/PqKit/Swift/PqKit.swift` with
+   `pqkit/dist/apple/swift/PqKit.swift`. Do not edit either.
+3. Check every copied file's size and SHA-256 against `MANIFEST.txt`
+   (`apple/<path>`), and record them, the commit and the toolchain in
+   `SOURCE.json`.
+4. Copy pqkit's licence file again if it changed (Android ships the same
+   `LICENSE.pqkit.txt`), then run `Us2usAppCore`'s tests on a simulator:
+   `PqKitEnvelopeKemTests`, and `SealedV2VectorTests`, which rewrites
+   `spec/test-vectors/swift/sealed-v2.json` only if the existing file no
+   longer verifies and checks Kotlin's.
 
 ---
 
@@ -388,5 +459,17 @@ kod kasası ve yerel depolama şifrelemesi.
   bir dinamik framework üzerinden bağlanmalı (App Group: `group.com.syconx.us2us`).
 * **Diller:** kütüphanenin gösterdiği her metin Türkçe ve İngilizcedir;
   varsayılan İngilizcedir.
+* **Mühürlü zarf v2 (kuantum sonrası):** her hesabın 32 baytlık bir zarf
+  tohumu vardır (hesapla birlikte saklanır, yedeğe girer); açık anahtarı
+  kimlik anahtarıyla imzalanıp relay'e yayınlanır ve mesajların içinde de
+  gönderilir. İmzası doğrulanan kişilere v2 (X-Wing HPKE), diğerlerine v1
+  gider; ikisi de okunur. Daha eski tarihli başka bir anahtar sabitlemeyi
+  kaldırır (v1 güvenlidir). Geri yüklenen anahtar, relay'deki eski kaydın
+  1 ms sonrasına tarihlenir; böylece eski telefonun saati ileride olsa da
+  yeni anahtar geçerli olur.
+  X-Wing, depodaki `pqkit/` kütüphanesinden derlenip
+  `Us2usAppCore/Vendor/PqKit` altına olduğu gibi konmuştur (kaynak ve
+  SHA-256'lar `SOURCE.json`'da); güncelleme adımları "Sealed envelope v2 and
+  pqkit" bölümündedir. pqkit yüklenemezse uygulama yalnızca v1 kullanır.
 * **libsignal güncellemesi:** betikteki sürüm ve SHA-256'yı değiştirin,
   `--force` ile çalıştırın, testleri koşun, Android tarafını aynı sürüme çekin.

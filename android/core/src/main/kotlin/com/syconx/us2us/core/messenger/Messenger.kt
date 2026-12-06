@@ -64,6 +64,8 @@ import com.syconx.us2us.core.relay.SendReceipt
 import com.syconx.us2us.core.relay.SocketEvent
 import com.syconx.us2us.core.relay.StoredEnvelope
 import com.syconx.us2us.core.safety.SafetyNumber
+import com.syconx.us2us.core.session.EnvelopeKeys
+import com.syconx.us2us.core.session.EnvelopeSeed
 import com.syconx.us2us.core.session.MessageReceiver
 import com.syconx.us2us.core.session.ReceiveResult
 import com.syconx.us2us.core.session.RelaySenderDirectory
@@ -164,7 +166,14 @@ class Messenger(
         RelaySenderDirectory.DEFAULT_MIN_REFRESH_INTERVAL,
         RelaySenderDirectory.DEFAULT_CACHE_SIZE,
     )
-    private val receiver = MessageReceiver(account.accountId, store, sessions, SenderVerifier(store, directory), cryptoLock) { sender ->
+    /** Envelope v1 or v2 per contact, and this account's envelope key (§6.5). */
+    private val envelopeKeys = EnvelopeKeys(account.accountId, store, config.envelopeKem, envelopeSeed(), account.identityKeyPair, config.clock)
+
+    /** Our envelope key reached the relay in this process, or the relay has no envelope keys. */
+    @Volatile
+    private var envelopeKeyPublished = false
+
+    private val receiver = MessageReceiver(account.accountId, store, sessions, SenderVerifier(store, directory), cryptoLock, envelopeKeys) { sender ->
         // A store that cannot answer is no reason to drop: the decryption below then meets it too.
         runCatching { contacts.get(sender)?.state == ContactState.BLOCKED }.getOrDefault(false)
     }
@@ -339,12 +348,14 @@ class Messenger(
         return cryptoLock.withLock {
             require(store.identity(member.accountId)?.identityKey?.serialize()?.contentEquals(expected) == true) { "community member identity mismatch" }
             val encrypted = sessions.encrypt(member.accountId, content { community = message })
-            SealedEnvelope.seal(sealedContent {
+            val record = envelopeKeys.recordFor(member.accountId, encrypted.type, ephemeral = false)
+            envelopeKeys.seal(sealedContent {
                 senderAccountId = accountId.toBytes().toByteString()
                 senderDeviceId = AccountId.DEVICE_ID
                 type = encrypted.type
                 ciphertext = encrypted.serialize().toByteString()
-            }, IdentityKey(expected))
+                record?.let { senderEnvelopeKey = it }
+            }, member.accountId, IdentityKey(expected), ephemeral = false).also { if (record != null) envelopeKeys.announced(member.accountId) }
         }
     }
 
@@ -364,7 +375,7 @@ class Messenger(
     /** Verify the signed roster BEFORE advancing the ratchet. Runtime must atomically persist the result. */
     suspend fun decryptCommunityEnvelope(envelope: ByteArray, state: com.syconx.us2us.core.community.CommunityState): Pair<AccountId, com.syconx.us2us.core.proto.CommunityMessage>? {
         require(state.member(accountId)?.identityKey == com.syconx.us2us.core.encoding.Base64Url.encode(currentAccount.identityKeyPair.publicKey.serialize()))
-        val sealed = try { SealedEnvelope.open(envelope, currentAccount.identityKeyPair) } catch (_: Exception) { return null }
+        val sealed = try { SealedEnvelope.open(envelope, currentAccount.identityKeyPair, envelopeKeys.opener) } catch (_: Exception) { return null }
         val sender = AccountId.fromBytes(sealed.senderAccountId.toByteArray())
         if (sender == accountId || sealed.senderUsername.isNotEmpty()) return null
         val member = state.member(sender) ?: return null
@@ -385,6 +396,7 @@ class Messenger(
             // message failing any step is dropped with its ratchet step committed.
             if (!message.communityId.toByteArray().contentEquals(state.id.toBytes()) || message.revision != state.revision ||
                 com.syconx.us2us.core.community.CommunityContent.kind(message) == null) return@withLock null
+            envelopeKeys.learnFromMessage(sender, IdentityKey(expected), sealed, opened, sealed.type == org.signal.libsignal.protocol.message.CiphertextMessage.PREKEY_TYPE)
             sender to message
         }
     }
@@ -1119,6 +1131,7 @@ class Messenger(
             account.profilePicture?.let { avatar = it.toProto() }
             avatarSearchOff = !account.showPictureInSearch
             createdAt = config.clock.millis()
+            account.envelopeSeed?.let { envelopeKeySeed = it.toBytes().toByteString() }
             contacts += this@Messenger.contacts.all()
                 .filter { it.state == ContactState.ACCEPTED || it.state == ContactState.BLOCKED }
                 .map { contact ->
@@ -1145,11 +1158,18 @@ class Messenger(
     // Internals: sending
 
     private suspend fun deliver(contact: Contact, content: Content, ephemeral: Boolean): SendReceipt {
+        val receipt = deliverSealed(contact, content, ephemeral)
+        // Our envelope key went along with it (§6.5): later envelopes of this process leave it out.
+        if (!ephemeral) envelopeKeys.announced(contact.accountId)
+        return receipt
+    }
+
+    private suspend fun deliverSealed(contact: Contact, content: Content, ephemeral: Boolean): SendReceipt {
         val to = contact.accountId
         // While our request is pending we pay proof-of-work even if a key arrived early (§6.4).
         val accessKey = contact.theirAccessKey.takeIf { contact.state != ContactState.OUTGOING_REQUEST }
         if (ephemeral && accessKey == null) throw AccessKeyRequiredException(to)
-        val envelope = seal(contact, content)
+        val envelope = seal(contact, content, ephemeral)
 
         if (accessKey != null) {
             // An ephemeral send is answered identically whether or not it was delivered (§4.6).
@@ -1168,14 +1188,14 @@ class Messenger(
     }
 
     /** Session-encrypts [content] for [contact] and wraps it in a sealed envelope (§6). */
-    private suspend fun seal(contact: Contact, content: Content): ByteArray {
+    private suspend fun seal(contact: Contact, content: Content, ephemeral: Boolean): ByteArray {
         if (store.identity(contact.accountId)?.trust == IdentityTrust.CHANGED) throw IdentityChangedException(contact.accountId)
         ensureSession(contact.accountId)
-        return cryptoLock.withLock { sealLocked(contact, content) }
+        return cryptoLock.withLock { sealLocked(contact, content, ephemeral) }
     }
 
     /** [seal] for a caller that holds [cryptoLock] and knows a usable session exists. */
-    private fun sealLocked(contact: Contact, content: Content): ByteArray {
+    private fun sealLocked(contact: Contact, content: Content, ephemeral: Boolean): ByteArray {
         val to = contact.accountId
         val ciphertext = try {
             sessions.encrypt(to, content)
@@ -1188,8 +1208,9 @@ class Messenger(
             type = ciphertext.type
             this.ciphertext = ciphertext.serialize().toByteString()
             if (MessageRequests.includeSenderUsername(contact.state)) senderUsername = currentAccount.username.value
+            envelopeKeys.recordFor(to, ciphertext.type, ephemeral)?.let { senderEnvelopeKey = it }
         }
-        return SealedEnvelope.seal(sealed, checkNotNull(store.identity(to)).identityKey)
+        return envelopeKeys.seal(sealed, to, checkNotNull(store.identity(to)).identityKey, ephemeral)
     }
 
     /**
@@ -1204,8 +1225,9 @@ class Messenger(
         if (cryptoLock.withLock { sessions.hasUsableSession(peer) }) return
         sessionSetupLock.withLock {
             if (cryptoLock.withLock { sessions.hasUsableSession(peer) }) return
+            val entity = relay.preKeyBundle(peer)
             val bundle = try {
-                relay.preKeyBundle(peer).toPreKeyBundle(peer)
+                entity.toPreKeyBundle(peer)
             } catch (e: InvalidBundleException) {
                 throw IOException("relay returned an invalid pre-key bundle", e)
             }
@@ -1220,6 +1242,7 @@ class Messenger(
                 } catch (e: InvalidKeyException) {
                     throw IOException("relay returned a pre-key bundle with a bad signature", e)
                 }
+                envelopeKeys.learnFromRelay(peer, bundle.identityKey, entity.envelopeKey)
             }
         }
     }
@@ -1303,7 +1326,7 @@ class Messenger(
                 val trusted = store.identity(contact.accountId)?.trust == IdentityTrust.TRUSTED
                 if (!trusted || !sessions.hasUsableSession(contact.accountId)) return@mapNotNull null
                 try {
-                    EphemeralEnvelope(contact.accountId, key, sealLocked(contact, content))
+                    EphemeralEnvelope(contact.accountId, key, sealLocked(contact, content, ephemeral = true))
                 } catch (_: IdentityChangedException) {
                     null
                 }
@@ -1427,7 +1450,7 @@ class Messenger(
             } catch (_: IOException) {
                 // The relay still has keys or falls back to the last-resort key.
             }
-            if (pendingSetupDue().isEmpty()) return
+            if (pendingSetupDue().isEmpty() && !envelopeKeyDue()) return
             delay(backoff)
             backoff = (backoff * 2).coerceAtMost(config.setupRetryMaxDelay)
         }
@@ -1448,10 +1471,14 @@ class Messenger(
             updateAccount { it.copy(pendingSetup = it.pendingSetup - PendingSetup.PUBLISH_ACCESS_KEY) }
         }
         if (PendingSetup.REPLACE_PRE_KEYS in currentAccount.pendingSetup) {
+            // The replacement deletes the record the relay holds for us: read it first (§5.5 step 4).
+            settleEnvelopeSeed()
             val keys = cryptoLock.withLock { withContext(Dispatchers.Default) { preKeys.generateFullSet() } }
             relay.uploadKeys(keys.toUploadRequest(replaceAll = true))
             updateAccount { it.copy(pendingSetup = it.pendingSetup - PendingSetup.REPLACE_PRE_KEYS) }
         }
+        // After the key replacement, which clears the relay's record (§6.5).
+        publishEnvelopeKey()
         // After the keys (§5.5 step 5). A relay that cannot take the record now must not hold up
         // the profile announcement; the step stays pending and is retried.
         if (PendingSetup.SYNC_AVATAR in currentAccount.pendingSetup) attemptAvatarSync()
@@ -1460,6 +1487,67 @@ class Messenger(
             // before our next message to them, or when they next write.
             announceProfile()
             updateAccount { it.copy(pendingSetup = it.pendingSetup - PendingSetup.ANNOUNCE_PROFILE) }
+        }
+    }
+
+    /**
+     * Publishes our envelope key once per process (§6.5), so the relay serves it with our pre-key
+     * bundles; a restore's key replacement cleared it, and a relay may have lost it. A relay without
+     * envelope keys (`404`, `405`) or refusing the record is not asked again in this process.
+     */
+    private suspend fun publishEnvelopeKey() {
+        if (!envelopeKeyDue() || PendingSetup.REPLACE_PRE_KEYS in currentAccount.pendingSetup) return
+        settleEnvelopeSeed()
+        val record = envelopeKeys.ownRecord ?: return
+        try {
+            relay.publishEnvelopeKey(record.toEntity())
+        } catch (e: RelayException) {
+            if (e.httpStatus != 400 && e.httpStatus != 404 && e.httpStatus != 405) throw e
+        }
+        envelopeKeyPublished = true
+    }
+
+    private fun envelopeKeyDue(): Boolean = envelopeKeys.ownRecord != null && !envelopeKeyPublished
+
+    /**
+     * Dates our seed after the record the relay holds for this account (§6.5), stored before
+     * anything uses the new time: a key made by a restore must supersede the one contacts pinned,
+     * also when that one was dated ahead by the old phone's clock. Nothing to read (an older relay,
+     * our own record, `404`) keeps the date. Any other failure is thrown, so the step that called
+     * this is retried while the relay still holds the record.
+     */
+    private suspend fun settleEnvelopeSeed() {
+        val seed = currentAccount.envelopeSeed ?: return
+        if (envelopeKeys.ownRecord == null) return
+        val previous = try {
+            relay.identity(currentAccount.accountId).envelopeKey
+        } catch (e: RelayException) {
+            if (e.httpStatus != 404) throw e
+            null
+        }
+        val settled = envelopeKeys.settle(seed, previous)
+        if (settled == seed) return
+        saveBeforeUse { it.copy(envelopeSeed = settled) }
+        envelopeKeys.redate(settled)
+    }
+
+    /**
+     * The account's envelope seed; a client that can open envelope v2 makes and stores one first
+     * (§6.5). If it cannot be stored, this process stays on v1: a key that would be lost with the
+     * process must never be handed out.
+     */
+    private fun envelopeSeed(): EnvelopeSeed? {
+        val account = currentAccount
+        if (account.envelopeSeed != null || config.envelopeKem == null) return account.envelopeSeed
+        val updated = account.copy(envelopeSeed = EnvelopeSeed.generate(config.clock.millis()))
+        return try {
+            accountStore.save(updated)
+            currentAccount = updated
+            updated.envelopeSeed
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
         }
     }
 
@@ -2018,6 +2106,7 @@ class Messenger(
                 // New accounts opt in through the existing setting; restore keeps its saved value.
                 showPictureInSearch = false,
                 pendingSetup = setOf(PendingSetup.PUBLISH_ACCESS_KEY),
+                envelopeSeed = config.envelopeKem?.let { EnvelopeSeed.generate(config.clock.millis()) },
             )
             accountStore.save(account)
             return Messenger(account, store, contacts, relay, config, accountStore).apply { completePendingSetupQuietly() }
@@ -2083,6 +2172,14 @@ class Messenger(
             // A picture this client may not send (an unknown preset, a photo against §8.9) is the
             // initial letter, never a reason to refuse the backup.
             val picture = if (backup.hasAvatar()) ProfilePicture.fromProto(backup.avatar)?.takeIf { it.isSendable } else null
+            // Absent in backups of older builds: a client that can open envelope v2 makes a new
+            // seed. A restored seed is dated now, and before the key replacement of step 4 after
+            // the record the relay still holds, so its record supersedes every one contacts pinned
+            // (§6.5).
+            val envelopeSeed = when {
+                backup.envelopeKeySeed.isEmpty -> config.envelopeKem?.let { EnvelopeSeed.generate(config.clock.millis()) }
+                else -> parsed("envelope key seed") { EnvelopeSeed(backup.envelopeKeySeed.toByteArray(), config.clock.millis().coerceAtLeast(1)) }
+            }
             val restoredContacts = backup.contactsList.map(::restoredContact)
             val contactIds = restoredContacts.map { it.contact.accountId }
             if (accountId in contactIds) throw InvalidBackupException("the account is its own contact")
@@ -2109,6 +2206,7 @@ class Messenger(
                 showPictureInSearch = !backup.avatarSearchOff,
                 pendingSetup = setOf(PendingSetup.REPLACE_PRE_KEYS, PendingSetup.SYNC_AVATAR, PendingSetup.ANNOUNCE_PROFILE),
                 pendingAuthToken = TokenRotation.newToken(),
+                envelopeSeed = envelopeSeed,
             )
             // What came along from the old phone goes in first (§5.6): until the account is saved a
             // vault counts for nothing, so an import that fails or is killed starts this phone over,

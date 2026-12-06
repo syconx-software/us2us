@@ -101,6 +101,7 @@ struct CommunityV2StorageTests {
         // Turn the database back into what v7 wrote.
         try setup.storage.database.locked { connection in
             for statement in [
+                "DROP TABLE envelope_keys",
                 "DROP TABLE chat_backgrounds",
                 "ALTER TABLE contacts DROP COLUMN request_sent_at",
                 "DROP TABLE former_contacts",

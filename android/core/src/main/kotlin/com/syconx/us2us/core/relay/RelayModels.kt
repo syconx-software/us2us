@@ -6,10 +6,13 @@ import com.syconx.us2us.core.encoding.Base64Url
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.descriptors.PrimitiveKind
 import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 
 /*
  * JSON bodies of the relay API (PROTOCOL.md §4). Field names are part of the wire format. Binary
@@ -79,12 +82,38 @@ internal class TokenResponse(val authToken: String)
 @Serializable
 internal class AccessKeyRequest(@Serializable(with = Base64UrlBytes::class) val accessKeyHash: ByteArray?)
 
+/**
+ * A signed envelope key (§4.5, §6.5) as JSON: `PUT /v1/keys/envelope`, and served next to identity
+ * keys. Binary fields stay text here; `EnvelopeKeyRecord` decodes and verifies them.
+ */
+@Serializable
+class EnvelopeKeyEntity(val publicKey: String, val createdAt: Long, val signature: String)
+
+/**
+ * The `envelopeKey` a response carries: `null` when absent, `null` too when malformed, because a
+ * record the client cannot use must never make the identity or bundle around it unusable.
+ */
+private fun envelopeKeyOf(element: JsonElement?): EnvelopeKeyEntity? {
+    if (element == null || element is JsonNull) return null
+    return try {
+        RelayJson.decodeFromJsonElement(EnvelopeKeyEntity.serializer(), element)
+    } catch (_: SerializationException) {
+        null
+    } catch (_: IllegalArgumentException) {
+        null
+    }
+}
+
 /** Response of the identity lookup (§4.3) and of the directory (§4.4). */
 @Serializable
 class AccountIdentity(
     val accountId: AccountId,
     @Serializable(with = Base64UrlBytes::class) val identityKey: ByteArray,
-)
+    /** The account's envelope key record, unverified; older relays leave it out. */
+    @SerialName("envelopeKey") private val envelopeKeyJson: JsonElement? = null,
+) {
+    val envelopeKey: EnvelopeKeyEntity? get() = envelopeKeyOf(envelopeKeyJson)
+}
 
 /** `PUT /v1/keys` (§4.5): any subset of the four key groups. Absent groups are not sent. */
 @Serializable
@@ -118,7 +147,11 @@ class PreKeyBundleEntity(
     val signedPreKey: SignedPreKeyEntity,
     val kyberPreKey: SignedPreKeyEntity,
     val oneTimePreKey: PreKeyEntity? = null,
-)
+    /** The account's envelope key record, unverified; older relays leave it out. */
+    @SerialName("envelopeKey") private val envelopeKeyJson: JsonElement? = null,
+) {
+    val envelopeKey: EnvelopeKeyEntity? get() = envelopeKeyOf(envelopeKeyJson)
+}
 
 /**
  * `202` response of a sealed send (§4.6). Ephemeral sends get the same answer whether or not the

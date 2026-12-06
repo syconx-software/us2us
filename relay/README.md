@@ -587,9 +587,11 @@ Encrypt them and keep at most 7 days, as the privacy policy says. The
 part of it: a backup would keep pictures their owners took out of search.
 After a restore: pictures are missing from search until their owners change
 picture or setting, one-time pre-keys are gone (clients refill when
-`GET /v1/keys/status` reports fewer than 20), mailboxes are empty, and a
-token rotated after the backup is valid again until the account rotates it
-once more.
+`GET /v1/keys/status` reports fewer than 20), envelope key records
+(`envelope_keys`, PROTOCOL.md §4.5) are gone, so lookups answer
+`envelopeKey: null` (apps keep the keys they already pinned and learn the
+others from messages), mailboxes are empty, and a token rotated after the
+backup is valid again until the account rotates it once more.
 
 ## Acting on a report
 
@@ -698,6 +700,7 @@ stop the relay at startup with a list of every problem.
 | `RATE_LIMIT_AVATAR_FETCH` | 60/hour | per account, `GET /v1/accounts/{id}/avatar` (a `304` counts) |
 | `RATE_LIMIT_AVATAR_WRITE` | 30/day | per account, `PUT /v1/accounts/me/avatar` |
 | `RATE_LIMIT_AVATAR_DELETE` | 200/day | per account, `DELETE /v1/accounts/me/avatar`; separate, so a used-up store budget never delays taking a picture out of search |
+| `RATE_LIMIT_ENVELOPE_KEY_WRITE` | 20/hour | per account, `PUT /v1/keys/envelope` (publishing the envelope key record) |
 | `RATE_LIMIT_KEY_FETCH` | 120/hour | per account |
 | `RATE_LIMIT_KEY_TARGET` | 60/hour | per target account, bundles with one-time keys; beyond, bundles carry the signed and last-resort keys only |
 | `RATE_LIMIT_MEDIA_UPLOADS` | 60/hour | per account |

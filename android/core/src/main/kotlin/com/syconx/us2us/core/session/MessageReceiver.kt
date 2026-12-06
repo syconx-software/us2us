@@ -64,6 +64,8 @@ class MessageReceiver(
     private val sessions: SessionCrypto,
     private val verifier: SenderVerifier,
     private val cryptoLock: Mutex,
+    /** Opens envelope v2 and learns contacts' envelope keys (§6.5); `null` stays on v1. */
+    private val envelopeKeys: EnvelopeKeys? = null,
     /** Whether messages from this account are dropped locally (blocked, §6.4). */
     private val isBlocked: (AccountId) -> Boolean = { false },
 ) {
@@ -76,7 +78,7 @@ class MessageReceiver(
         // The bytes come from anyone who knows our account id: any failure to open them is a drop
         // (§6.2), never an exception that would stop the receive loop.
         val sealed = try {
-            SealedEnvelope.open(envelope, store.identityKeyPair)
+            SealedEnvelope.open(envelope, store.identityKeyPair, envelopeKeys?.opener)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -122,6 +124,9 @@ class MessageReceiver(
         } catch (_: Exception) {
             return ReceiveResult.Dropped(DropReason.DECRYPTION_FAILED)
         }
+        // The identity the message decrypted under: the PreKey message's, or the session's.
+        val identity = preKeyIdentity ?: runCatching { store.identity(sender)?.identityKey }.getOrNull()
+        envelopeKeys?.learnFromMessage(sender, identity, sealed, content, preKeyIdentity != null)
         return ReceiveResult.Decrypted(sender, username, content, preKeyIdentity != null)
     }
 

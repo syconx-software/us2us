@@ -47,7 +47,8 @@ struct ChatBackgroundStorageTests {
             v11.close()
         }
         let storage = try environment.open()
-        #expect(try storage.database.locked { try $0.scalar("PRAGMA user_version") } == .integer(12))
+        let version = try storage.database.locked { try $0.scalar("PRAGMA user_version") }
+        #expect(version == .integer(Int64(Schema.latestVersion)))
         #expect(try storage.read { try $0.contacts.get(contact) } != nil)
         #expect(try rowCount(storage) == 0)
         #expect(try storage.read { try $0.chatBackgrounds.forContact(contact) } == nil)

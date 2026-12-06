@@ -12,9 +12,13 @@ spec/test-vectors/
 ```
 
 Generators must be deterministic where the algorithm allows it (fixed inputs,
-fixed salts/nonces/IVs). `sealed.json` cannot be: every seal uses a fresh
-HPKE encapsulation, so it is verify-only, and a generator MAY keep an
-existing file whose vectors still verify. Every file has the shape:
+fixed salts/nonces/IVs). `sealed.json` and `sealed-v2.json` cannot be:
+every seal uses a fresh HPKE encapsulation (and XEdDSA signatures are
+randomized), so they are verify-only, and a generator MAY keep an existing
+file whose vectors still verify. `sealed-v2.json` needs the native pqkit
+library: Kotlin writes and checks it in `android/runtime` tests that run only
+when that library loads on the build machine (`PQKIT_HOST_LIBRARY_DIR`).
+Every file has the shape:
 
 ```json
 { "version": 1, "generator": "kotlin" | "swift", "category": "<name>", "vectors": [ ... ] }
@@ -32,6 +36,7 @@ All binary values are **lowercase hex**. Strings are UTF-8 JSON strings.
 | `attachment-padding.json` | `size`, `paddedSize` | P(n) for n = 0, 1, 541, 542, 568, 569, 1000, 10000, 1048576, 52428800 |
 | `attachment.json` | `plaintext`, `key` (64 B), `iv` (16 B), `blob`, `digest` | encrypt with given key/iv gives blob/digest; decrypt(blob) gives plaintext. Plaintext lengths 0, 1, 541, 600, 5000 |
 | `sealed.json` | `recipientIdentityKeyPair` (libsignal serialization), `envelope`, `sealedContent` {`senderAccountId` (16 B hex), `senderDeviceId`, `type`, `ciphertext`, `senderUsername`}, `valid` | open(envelope) with the key pair gives exactly those fields. Every vector carries `valid`; include one with `"valid": false` (a flipped byte) that must fail. An absent `senderUsername` is written as `""`; verifiers accept `""` or `null` |
+| `sealed-v2.json` | `recipientAccountId` (16 B), `seed` (32 B), `publicKey` (1216 B), `identityKey` (libsignal serialization), `recordCreatedAt`, `recordSignature` (64 B), `recordValid`, `envelope`, `sealedContent` (protobuf), `valid` | PROTOCOL.md §6.5: the X-Wing public key of `seed` is `publicKey`; the envelope key record (`publicKey`, `recordCreatedAt`, `recordSignature`) verifies for `recipientAccountId` under `identityKey` exactly when `recordValid`; for `"valid": true`, opening `envelope` with `seed` and `recipientAccountId` gives exactly `sealedContent`, else it fails. Include a WHISPER and a PreKey content (one carrying `sender_envelope_key`), one record with a flipped signature byte and one envelope with a flipped ciphertext byte |
 | `content.json` | `case` (name from the table below), `protobuf` | building the named case yields identical bytes, and parsing the bytes yields an equal message |
 | `vault.json` | `code`, `deviceSecret`, `salt`, `iterations`, `nonce`, `dek`, `vault` | create(code, deviceSecret, salt, iterations, nonce, dek) == vault; open(vault, code, deviceSecret) == dek; open with another six-digit code fails. Every `code` is six ASCII digits (PROTOCOL.md §5.2), one with a leading `0`. Use iterations 1000 for most vectors plus one with 600000 |
 | `backup.json` | `password`, `salt`, `iterations`, `nonce`, `accountBackup` (protobuf hex), `file` | create == file; open(file, password) == accountBackup and parses as `AccountBackup`; open with a wrong password fails. Passwords follow §5.5; iterations 1000 plus one with 1000000, and one password with surrounding `White_Space` and fullwidth characters (e.g. U+00A0, `ｙ`), which the KDF uses NFKC-normalized but untrimmed |

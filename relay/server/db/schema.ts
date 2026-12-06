@@ -140,6 +140,21 @@ export const avatars = mysqlTable('avatars', {
 })
 
 /**
+ * Envelope key records (PROTOCOL.md §4.5): at most one per account, the
+ * X-Wing public key that version 2 sealed envelopes to the account are
+ * sealed to, the client's time for it (`createdAt`, milliseconds) and its
+ * XEdDSA signature by the identity key. The relay checks sizes only; clients
+ * verify the signature. Every publication replaces the record, a key upload
+ * with `replaceAll` (a restore) deletes it, and the row goes with the account.
+ */
+export const envelopeKeys = mysqlTable('envelope_keys', {
+  accountId: binary('account_id', { length: 16 }).primaryKey().references(() => accounts.id, { onDelete: 'cascade' }),
+  publicKey: varbinary('public_key', { length: 1216 }).notNull(),
+  createdAt: bigint('created_at', { mode: 'number', unsigned: true }).notNull(),
+  signature: binary('signature', { length: 64 }).notNull(),
+})
+
+/**
  * Accounts the operator suspended for breaking the terms of use
  * (scripts/account-suspend.mjs). A suspended account cannot authenticate,
  * and nobody can find it, fetch its keys or send to it; its username stays

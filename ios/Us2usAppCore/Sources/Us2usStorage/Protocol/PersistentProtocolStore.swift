@@ -101,7 +101,7 @@ public final class PersistentProtocolStore: ProtocolStore, TransactionParticipan
         init(_ flushed: Overlay) { self.flushed = flushed }
     }
 
-    private let database: EncryptedDatabase
+    let database: EncryptedDatabase
     private let identityKeyPair: IdentityKeyPair
     private let registrationId: UInt32
     private var overlay = Overlay()
@@ -272,6 +272,11 @@ public final class PersistentProtocolStore: ProtocolStore, TransactionParticipan
             return staged
         }
         return try Self.storedIdentityRow(for: account, connection)
+    }
+
+    /// The identity key stored for `account`, staged or committed.
+    func identityKey(for account: AccountId, _ connection: SQLiteConnection) throws -> Data? {
+        try identityRow(for: account, connection)?.key
     }
 
     private static func storedIdentityRow(for account: AccountId, _ connection: SQLiteConnection) throws
@@ -760,13 +765,14 @@ public final class PersistentProtocolStore: ProtocolStore, TransactionParticipan
         }
     }
 
-    /// Deletes the session and identity of `account` inside an open
-    /// transaction (ghost mode `wipe_contact`, §8.2), including anything
+    /// Deletes the session, identity and envelope key of `account` inside an
+    /// open transaction (ghost mode `wipe_contact`, §8.2), including anything
     /// staged for it once the transaction commits, so a later flush cannot
     /// bring the session back.
     func deleteProtocolState(of account: AccountId, _ connection: SQLiteConnection) throws {
         try connection.run("DELETE FROM sessions WHERE account = ?", [account.bytes])
         try connection.run("DELETE FROM identities WHERE account = ?", [account.bytes])
+        try connection.run("DELETE FROM envelope_keys WHERE account = ?", [account.bytes])
         database.afterCommit { [self] in
             overlay.sessions[account] = nil
             overlay.identities[account] = nil

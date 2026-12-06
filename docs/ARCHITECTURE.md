@@ -141,9 +141,13 @@ moment. The blind relay holds ciphertext until the recipient opens the app
 * **Sealed sender**: HPKE (RFC 9180) from libsignal itself, addressed to the
   recipient's identity key (§6 of PROTOCOL.md), instead of libsignal's
   certificate-based sealed sender, so the relay needs no signing keys and no
-  libsignal dependency. Like Signal's own sealed sender it is classical
-  (DHKEM(X25519)): the post-quantum protection covers message content, not
-  the sender inside the envelope (PROTOCOL.md §9).
+  libsignal dependency. Version 1 is classical (DHKEM(X25519)), like
+  Signal's own sealed sender. Version 2 (PROTOCOL.md §6.5) seals with X-Wing
+  (X25519 + ML-KEM-768) HPKE from `pqkit/` (Rust, through UniFFI) to an
+  envelope key each account signs with its identity key, so between two
+  current apps the sender inside the envelope is protected post-quantum as
+  well; apps without it (and the JVM CLI and echo bot) keep v1
+  (PROTOCOL.md §9).
 * **Token auth** (`X-Auth-Token` header): the relay stores only `SHA-256(token)`. Simpler and
   less fragile than signature auth; the token only grants access to a mailbox
   of ciphertext.

@@ -139,6 +139,9 @@ struct Licence: Identifiable, Equatable, Sendable {
         Licence(id: "inter", component: "Inter", kind: "SIL OFL 1.1", resource: "OFL-Inter"),
         Licence(id: "phosphor", component: "Phosphor Icons", kind: "MIT", resource: "Phosphor-LICENSE"),
         Licence(id: "libsignal", component: "libsignal", kind: "AGPL-3.0", resource: "LICENSE.libsignal"),
+        Licence(
+            id: "pqkit", component: "pqkit", kind: "MIT · Apache-2.0 · BSD-3-Clause · MPL-2.0",
+            resource: "LICENSE.pqkit"),
     ]
 
     var text: String {

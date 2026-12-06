@@ -723,7 +723,7 @@ class SettingsHarnessTest {
 
     @Test
     fun theLicencesAreTheOnesShipped() {
-        assertEquals(listOf("doto", "martian", "inter", "phosphor", "libsignal"), Licence.all.map { it.id })
+        assertEquals(listOf("doto", "martian", "inter", "phosphor", "libsignal", "pqkit", "jna"), Licence.all.map { it.id })
         val assets = listOf(File("src/main/assets/licenses"), File("../../designsystem/src/main/assets/licenses"))
         for (licence in Licence.all) {
             assertTrue(licence.resource, assets.any { File(it, "${licence.resource}.txt").isFile })

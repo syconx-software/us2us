@@ -42,6 +42,8 @@ public struct RelayBackendFactory: BackendFactory {
         var configuration = Messenger.Configuration()
         // Attachment blobs are staged in the storage's protected staging directory.
         configuration.temporaryDirectory = storage.layout.stagingDirectory
+        // Sealed envelope v2 (§6.5); without pqkit the account stays on v1.
+        configuration.envelopeKem = PqKitEnvelopeKem.loadOrNull()
         return configuration
     }
 

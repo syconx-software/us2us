@@ -48,6 +48,10 @@ sealed interface QuickUnlockStatus {
  * Unlike iOS there is no enrollment hash to keep: Android invalidates the key itself when faces or
  * fingers change (`setInvalidatedByBiometricEnrollment`), which [BiometricKeyProtector.isKeyValid]
  * reports.
+ *
+ * A new wrap carries [check] until it has opened the vault once. While it replaces a working RSA
+ * wrap of an earlier version, that wrap stays as [legacyKey] (and its key in the Keystore) until
+ * then, so a new wrap that does not work never costs the user quick unlock.
  */
 class QuickUnlockRecord(
     val wrappedKey: ByteArray,
@@ -55,15 +59,41 @@ class QuickUnlockRecord(
     val failures: Int = 0,
     /** The Keystore key failed; re-create it at the next code unlock. */
     val needsRewrap: Boolean = false,
+    /** The RSA wrap [wrappedKey] replaces, kept until [wrappedKey] has given back the DEK. */
+    val legacyKey: ByteArray? = null,
+    /** [BiometricWrap.check] of the DEK; set until [wrappedKey] has given it back once. */
+    val check: ByteArray? = null,
 ) {
-    fun copy(failures: Int = this.failures, needsRewrap: Boolean = this.needsRewrap) = QuickUnlockRecord(wrappedKey, failures, needsRewrap)
+    fun copy(failures: Int = this.failures, needsRewrap: Boolean = this.needsRewrap) =
+        QuickUnlockRecord(wrappedKey, failures, needsRewrap, legacyKey, check)
+
+    /** The RSA wrap on its own again (the attempt count kept), or `null` without one. */
+    fun fallback(): QuickUnlockRecord? = legacyKey?.let { QuickUnlockRecord(it, failures) }
+
+    /** [wrappedKey] gave back the DEK: what it replaces and its check value are no longer needed. */
+    fun verified() = QuickUnlockRecord(wrappedKey, failures, needsRewrap)
 
     override fun equals(other: Any?): Boolean = other is QuickUnlockRecord &&
-        wrappedKey.contentEquals(other.wrappedKey) && failures == other.failures && needsRewrap == other.needsRewrap
+        wrappedKey.contentEquals(other.wrappedKey) && failures == other.failures && needsRewrap == other.needsRewrap &&
+        legacyKey.contentEquals(other.legacyKey) && check.contentEquals(other.check)
 
-    override fun hashCode(): Int = (wrappedKey.contentHashCode() * 31 + failures) * 31 + needsRewrap.hashCode()
+    override fun hashCode(): Int =
+        (((wrappedKey.contentHashCode() * 31 + failures) * 31 + needsRewrap.hashCode()) * 31 + legacyKey.contentHashCode()) * 31 + check.contentHashCode()
 
-    override fun toString(): String = "QuickUnlockRecord(failures=$failures, needsRewrap=$needsRewrap)"
+    override fun toString(): String =
+        "QuickUnlockRecord(failures=$failures, needsRewrap=$needsRewrap, replacing=${legacyKey != null}, unverified=${check != null})"
+}
+
+/** What a code unlock does about the biometric wrap while quick unlock is wanted (§5.2: entering the code re-arms it). */
+sealed interface Rearm {
+    /** The wrap works (a new one may still be waiting for its first use). */
+    data object None : Rearm
+
+    /** No working wrap: a new one, with nothing to fall back on. */
+    data object Fresh : Rearm
+
+    /** A working RSA wrap of an earlier version: replaced by a new one, but kept until that one has given back the DEK. */
+    data class Upgrade(val legacy: QuickUnlockRecord) : Rearm
 }
 
 /** The §5.2 rules for biometric quick unlock, as a pure function. */
@@ -96,6 +126,26 @@ object QuickUnlockPolicy {
         if (!keyValid()) return QuickUnlockStatus.CodeRequired(CodeRequiredReason.ENROLLMENT_CHANGED)
         return QuickUnlockStatus.Available(availability.kind)
     }
+
+    /**
+     * What a code unlock does about [record]; [keyValid] tells whether the Keystore key behind a
+     * wrap still works. Only the stored format decides whether a wrap is the RSA one
+     * ([BiometricWrap.format]).
+     */
+    fun rearm(record: QuickUnlockRecord?, keyValid: (ByteArray) -> Boolean): Rearm {
+        if (record == null || record.needsRewrap) return Rearm.Fresh
+        val fallback = record.fallback()
+        val current = when {
+            fallback == null -> record
+            keyValid(record.wrappedKey) -> return Rearm.None
+            else -> fallback
+        }
+        return when (BiometricWrap.format(current.wrappedKey)) {
+            BiometricWrap.Format.LEGACY_RSA -> if (keyValid(current.wrappedKey)) Rearm.Upgrade(current) else Rearm.Fresh
+            BiometricWrap.Format.AES_GCM -> if (keyValid(current.wrappedKey)) Rearm.None else Rearm.Fresh
+            BiometricWrap.Format.UNKNOWN -> Rearm.Fresh
+        }
+    }
 }
 
 /**
@@ -122,7 +172,11 @@ data class VaultSidecar(
                 JSONObject()
                     .put(WRAPPED_KEY, Base64.encodeToString(record.wrappedKey, Base64.NO_WRAP))
                     .put(FAILURES, record.failures)
-                    .put(NEEDS_REWRAP, record.needsRewrap),
+                    .put(NEEDS_REWRAP, record.needsRewrap)
+                    .apply {
+                        record.legacyKey?.let { put(LEGACY_KEY, Base64.encodeToString(it, Base64.NO_WRAP)) }
+                        record.check?.let { put(CHECK, Base64.encodeToString(it, Base64.NO_WRAP)) }
+                    },
             )
         }
         return json.toString().toByteArray(Charsets.UTF_8)
@@ -136,6 +190,8 @@ data class VaultSidecar(
         private const val WRAPPED_KEY = "wrappedKey"
         private const val FAILURES = "failures"
         private const val NEEDS_REWRAP = "needsRewrap"
+        private const val LEGACY_KEY = "legacyWrappedKey"
+        private const val CHECK = "check"
 
         /** The sidecar in [bytes], or the defaults when it is unreadable (as on iOS). */
         fun fromJson(bytes: ByteArray): VaultSidecar = try {
@@ -145,6 +201,8 @@ data class VaultSidecar(
                     wrappedKey = Base64.decode(quick.getString(WRAPPED_KEY), Base64.NO_WRAP),
                     failures = quick.optInt(FAILURES, 0).coerceAtLeast(0),
                     needsRewrap = quick.optBoolean(NEEDS_REWRAP, false),
+                    legacyKey = quick.optString(LEGACY_KEY, "").takeIf { it.isNotEmpty() }?.let { Base64.decode(it, Base64.NO_WRAP) },
+                    check = quick.optString(CHECK, "").takeIf { it.isNotEmpty() }?.let { Base64.decode(it, Base64.NO_WRAP) },
                 )
             }
             VaultSidecar(

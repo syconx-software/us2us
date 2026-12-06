@@ -19,6 +19,7 @@ class QuickUnlockPolicyTest {
     private val available = BiometricAvailability(BiometryKind.FACE, enrolled = true)
 
     private fun record(failures: Int = 0, needsRewrap: Boolean = false) = QuickUnlockRecord(byteArrayOf(1), failures, needsRewrap)
+    private val aes = BiometricWrap.seal(ByteArray(BiometricWrap.NONCE_LENGTH), ByteArray(32 + BiometricWrap.TAG_LENGTH) { 5 })
 
     private fun status(
         record: QuickUnlockRecord? = record(),
@@ -94,6 +95,41 @@ class QuickUnlockPolicyTest {
         assertEquals(sidecar, VaultSidecar.fromJson(sidecar.toJson()))
         assertEquals(VaultSidecar(), VaultSidecar.fromJson(VaultSidecar().toJson()))
         assertNull(VaultSidecar.fromJson(VaultSidecar().toJson()).quickUnlock)
+    }
+
+    @Test
+    fun aMovingWrapRoundTripsAndAnEarlierSidecarStillReads() {
+        val rsa = ByteArray(BiometricWrap.LEGACY_RSA_LENGTH) { (it * 7).toByte() }
+        val moving = QuickUnlockRecord(aes, failures = 1, legacyKey = rsa, check = ByteArray(32) { 9 })
+        val sidecar = VaultSidecar(lastCodeEntry = now, quickUnlock = moving, quickUnlockWanted = true)
+        assertEquals(sidecar, VaultSidecar.fromJson(sidecar.toJson()))
+        // What an earlier version wrote: no legacy wrap, no check value.
+        val earlier = """{"wipeAfterTenFailures":false,"lastCodeEntry":${now.toEpochMilli()},"quickUnlockWanted":true,""" +
+            """"quickUnlock":{"wrappedKey":"${java.util.Base64.getEncoder().encodeToString(rsa)}","failures":2,"needsRewrap":false}}"""
+        val read = VaultSidecar.fromJson(earlier.toByteArray())
+        assertEquals(QuickUnlockRecord(rsa, failures = 2), read.quickUnlock)
+        assertEquals(BiometricWrap.Format.LEGACY_RSA, BiometricWrap.format(read.quickUnlock!!.wrappedKey))
+        assertTrue(read.quickUnlockWanted)
+    }
+
+    @Test
+    fun aCodeUnlockRearmsWhatDoesNotWorkAndMovesRsa() {
+        val rsa = ByteArray(BiometricWrap.LEGACY_RSA_LENGTH) { 1 }
+        val all: (ByteArray) -> Boolean = { true }
+        val none: (ByteArray) -> Boolean = { false }
+        assertEquals(Rearm.Fresh, QuickUnlockPolicy.rearm(null, all))
+        assertEquals(Rearm.Fresh, QuickUnlockPolicy.rearm(QuickUnlockRecord(aes, needsRewrap = true), all))
+        assertEquals(Rearm.None, QuickUnlockPolicy.rearm(QuickUnlockRecord(aes), all))
+        assertEquals(Rearm.Fresh, QuickUnlockPolicy.rearm(QuickUnlockRecord(aes), none))
+        assertEquals(Rearm.Fresh, QuickUnlockPolicy.rearm(QuickUnlockRecord(byteArrayOf(1, 2, 3)), all))
+        // A working RSA wrap moves and is kept as the fallback; an invalidated one is simply replaced.
+        assertEquals(Rearm.Upgrade(QuickUnlockRecord(rsa)), QuickUnlockPolicy.rearm(QuickUnlockRecord(rsa), all))
+        assertEquals(Rearm.Fresh, QuickUnlockPolicy.rearm(QuickUnlockRecord(rsa), none))
+        // A moving wrap waits for its first use; if its key is gone the move starts again from the RSA wrap.
+        val moving = QuickUnlockRecord(aes, legacyKey = rsa, check = ByteArray(32))
+        assertEquals(Rearm.None, QuickUnlockPolicy.rearm(moving, all))
+        assertEquals(Rearm.Upgrade(QuickUnlockRecord(rsa)), QuickUnlockPolicy.rearm(moving) { it.contentEquals(rsa) })
+        assertEquals(Rearm.Fresh, QuickUnlockPolicy.rearm(moving, none))
     }
 
     @Test

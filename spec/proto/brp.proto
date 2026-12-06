@@ -30,6 +30,16 @@ message SealedContent {
   uint32 type = 3;               // libsignal CiphertextMessage type: 2 = SignalMessage, 3 = PreKeySignalMessage
   bytes ciphertext = 4;          // libsignal-serialized ciphertext message
   string sender_username = 5;    // normalized username; set ONLY while our request is pending (§6.3, §6.4)
+  EnvelopeKey sender_envelope_key = 6; // the sender's signed envelope key (§6.5); never in ephemeral envelopes
+}
+
+// The X-Wing public key a client opens sealed envelope v2 with, signed by its
+// identity key (docs/PROTOCOL.md §6.5). Carried in SealedContent and served by
+// the relay as JSON (§4.5).
+message EnvelopeKey {
+  bytes public_key = 1;          // 1216 bytes, X-Wing (X25519 + ML-KEM-768)
+  uint64 created_at = 2;         // ms since epoch; the newer of two valid records wins
+  bytes signature = 3;           // 64 bytes, XEdDSA by the identity key over the §6.5 message
 }
 
 // ---------------------------------------------------------------------------
@@ -315,6 +325,7 @@ message AccountBackup {
   uint64 created_at = 10;
   ProfileAvatar avatar = 11;                // own profile picture; absent = the initial letter (§8.9)
   bool avatar_search_off = 12;              // "Show in search" is off (§8.10); false = on, the default
+  bytes envelope_key_seed = 13;             // 32 bytes, the X-Wing seed of sealed envelope v2 (§6.5); absent in older backups
 }
 
 message BackupContact {

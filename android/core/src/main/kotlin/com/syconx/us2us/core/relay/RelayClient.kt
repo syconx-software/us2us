@@ -196,6 +196,9 @@ class RelayClient private constructor(
 
     suspend fun keyStatus(): KeyStatus = execute(get(url("v1", "keys", "status")))
 
+    /** Publishes this account's signed envelope key (§4.5, §6.5), replacing any earlier one. */
+    suspend fun publishEnvelopeKey(record: EnvelopeKeyEntity) = executeNoContent(put(url("v1", "keys", "envelope"), json(record)))
+
     /** Fetches (and makes the relay consume) one pre-key bundle of [accountId]. */
     suspend fun preKeyBundle(accountId: AccountId): PreKeyBundleEntity =
         execute(get(url("v1", "keys", accountId.toString())))

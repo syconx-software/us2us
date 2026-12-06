@@ -371,7 +371,26 @@ internal object Schema {
         """.trimIndent(),
     ))
 
-    val migrations: List<Migration> = listOf(v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12)
+    /**
+     * Contacts' envelope keys (PROTOCOL.md §6.5): the X-Wing public key of each contact whose signed
+     * record verified, with the identity key it was verified under and the record's time. Used only
+     * while that identity key is the contact's stored one; removed with the contact's protocol state.
+     * `IF NOT EXISTS`, so running the step again over a database that already has the table (with
+     * `user_version` still below 13) completes it instead of leaving the database unopenable. The same
+     * step as iOS's schema v13.
+     */
+    val v13 = Migration(13, listOf(
+        """
+        CREATE TABLE IF NOT EXISTS envelope_keys (
+            account BLOB PRIMARY KEY,
+            identity_key BLOB NOT NULL,
+            public_key BLOB NOT NULL,
+            created_at INTEGER NOT NULL
+        ) WITHOUT ROWID
+        """.trimIndent(),
+    ))
+
+    val migrations: List<Migration> = listOf(v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13)
 
     val latestVersion: Int get() = migrations.maxOf { it.version }
 }

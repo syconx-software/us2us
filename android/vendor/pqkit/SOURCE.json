@@ -1,0 +1,46 @@
+{
+ "what": "pqkit (Rust) through its UniFFI Kotlin bindings: the X-Wing HPKE of sealed envelope v2 (docs/PROTOCOL.md §6.5), called only by runtime/src/main/kotlin/com/syconx/us2us/runtime/crypto/PqKitEnvelopeKem.kt. Not used by :core or :cli, which stay plain JVM.",
+ "repository": "this repository, pqkit/ (pqkit 0.1.0)",
+ "commit": "c6c4f7e",
+ "workingTree": "pqkit/ was not yet committed when it was built (pqkit/dist/MANIFEST.txt: \"uncommitted changes in pqkit/\")",
+ "manifest": "every file below has the size and SHA-256 that pqkit/dist/MANIFEST.txt of the build lists for android/<path>",
+ "build": {
+  "command": "pqkit/scripts/build.sh (tests, every package, the smoke tests, dist/MANIFEST.txt)",
+  "built": "2026-12-05T21:31:43Z",
+  "rustc": "1.99.1 (58cf8f9c3 2026-10-13)",
+  "uniffi": "0.32.2",
+  "crates": "hpke 0.15.1, x-wing 0.1.1, ml-kem 0.3.4, x25519-dalek 3.0.0, curve25519-dalek 5.0.0, subtle 2.6.1 (pqkit/Cargo.lock)",
+  "android": "API 26, 16 KB pages",
+  "abis": [
+   "arm64-v8a",
+   "armeabi-v7a",
+   "x86",
+   "x86_64"
+  ],
+  "kotlin": "package com.syconx.pqkit, native library pqkit_uniffi, loaded through JNA (net.java.dev.jna:jna 5.17.0 @aar)",
+  "host": "no host build is vendored: the JVM tests that need pqkit run only when PQKIT_HOST_LIBRARY_DIR names a directory with this pqkit's libpqkit_uniffi for the build machine (cargo build --release -p pqkit-uniffi in pqkit/)"
+ },
+ "license": "pqkit: MIT OR Apache-2.0. The libraries also contain BSD-3-Clause code (x25519-dalek, curve25519-dalek, subtle) and the MPL-2.0 UniFFI runtime, used unmodified; the app shows all of them (feature/settings assets, licenses/LICENSE.pqkit.txt).",
+ "files": {
+  "jniLibs/arm64-v8a/libpqkit_uniffi.so": {
+   "sha256": "32756ff60715eaed994a9e2b978ccbfe9f89ce784dba68e9d02d7b3c777dfe3c",
+   "bytes": 600272
+  },
+  "jniLibs/armeabi-v7a/libpqkit_uniffi.so": {
+   "sha256": "643c58c3ce48f0ce3b9008ef63886f19552f928ac53978d3986e7c43fd396508",
+   "bytes": 461204
+  },
+  "jniLibs/x86/libpqkit_uniffi.so": {
+   "sha256": "81c25bca5c27f3ec155ca098a696c972fe0f2c6ee48d2cbb198b4dfd08e5f037",
+   "bytes": 632792
+  },
+  "jniLibs/x86_64/libpqkit_uniffi.so": {
+   "sha256": "679f9d4f5751b4b5c224c1e0cbbd3f95ea6cf9d66e6e4aac39840dfa0f86a58f",
+   "bytes": 619104
+  },
+  "kotlin/com/syconx/pqkit/pqkit.kt": {
+   "sha256": "3e8ff913aea35a584db270a08a17401b781699fb325c4901ef0815d8ea0e5cf0",
+   "bytes": 50601
+  }
+ }
+}

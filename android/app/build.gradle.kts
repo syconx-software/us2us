@@ -68,6 +68,8 @@ android {
         // libsignal_jni_testing.so carries test-only entry points; the app never calls them, and
         // the loader would otherwise prefer it over the production library.
         jniLibs { excludes += setOf("**/*.dylib", "**/*.dll", "**/libsignal_jni_testing.so") }
+        // JNA (pqkit, sealed envelope v2) also carries ABIs the app has no other libraries for.
+        jniLibs { excludes += setOf("**/armeabi/libjnidispatch.so", "**/mips/libjnidispatch.so", "**/mips64/libjnidispatch.so") }
         resources { excludes += setOf("**/*.dylib", "**/*.dll", "libsignal_jni*.so") }
     }
     // The app switches its language itself (7.1 › Dil, per-app locales): a Play bundle keeps every

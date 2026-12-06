@@ -156,8 +156,12 @@ class VaultControllerTest {
     fun quickUnlockNeedsTheCodeAndThenWorks() = runBlocking {
         val created = vault.create(CODE, CODE)
         assertEquals(QuickUnlockStatus.NotEnabled, vault.quickUnlockStatus())
-        expectUnlockError(UnlockError.Vault(VaultError.WrongCode)) { vault.enableQuickUnlock(OTHER_CODE) }
-        vault.enableQuickUnlock(CODE)
+        expectUnlockError(UnlockError.Vault(VaultError.WrongCode)) { vault.enableQuickUnlock(OTHER_CODE, "r", "c") }
+        // A wrong code never reaches the prompt.
+        assertTrue(fixture.biometrics.wrapPrompts.isEmpty())
+        vault.enableQuickUnlock(CODE, "Unlock us2us", "Use code")
+        // The key needs a match to wrap: one prompt.
+        assertEquals(listOf("Unlock us2us" to "Use code"), fixture.biometrics.wrapPrompts)
         assertEquals(fingerprint, vault.quickUnlockStatus())
         val key = vault.unlockWithBiometrics("Unlock us2us", "Use code")
         assertTrue(key.matches(created))
@@ -167,7 +171,7 @@ class VaultControllerTest {
     @Test
     fun cancelDoesNotCountButFiveFailuresRequireTheCode() = runBlocking {
         vault.create(CODE, CODE)
-        vault.enableQuickUnlock(CODE)
+        vault.enableQuickUnlock(CODE, "r", "c")
         fixture.biometrics.script(BiometricError.CANCELLED, BiometricError.CANCELLED, BiometricError.CANCELLED)
         repeat(3) { expectUnlockError(UnlockError.Biometric(BiometricError.CANCELLED)) { vault.unlockWithBiometrics("r", "c") } }
         assertEquals(fingerprint, vault.quickUnlockStatus())
@@ -182,7 +186,7 @@ class VaultControllerTest {
     @Test
     fun codeIsRequiredAfterSevenDays() = runBlocking {
         vault.create(CODE, CODE)
-        vault.enableQuickUnlock(CODE)
+        vault.enableQuickUnlock(CODE, "r", "c")
         fixture.pass(6.days)
         assertEquals(fingerprint, vault.quickUnlockStatus())
         fixture.pass(1.days)
@@ -195,11 +199,12 @@ class VaultControllerTest {
     @Test
     fun enrollmentChangeRequiresTheCodeAndRearms() = runBlocking {
         vault.create(CODE, CODE)
-        vault.enableQuickUnlock(CODE)
+        vault.enableQuickUnlock(CODE, "r", "c")
         fixture.biometrics.changeEnrollment()
         assertEquals(QuickUnlockStatus.CodeRequired(CodeRequiredReason.ENROLLMENT_CHANGED), vault.quickUnlockStatus())
-        vault.unlock(CODE)
-        // Entering the code re-created the key for the new enrollment.
+        val key = vault.unlock(CODE)
+        // Entering the code (and one match) re-created the key for the new enrollment.
+        assertTrue(vault.rearmQuickUnlock(key, "r", "c"))
         assertEquals(fingerprint, vault.quickUnlockStatus())
         vault.unlockWithBiometrics("r", "c")
         Unit
@@ -208,24 +213,24 @@ class VaultControllerTest {
     @Test
     fun invalidatedKeyIsDiscarded() = runBlocking {
         vault.create(CODE, CODE)
-        vault.enableQuickUnlock(CODE)
+        vault.enableQuickUnlock(CODE, "r", "c")
         fixture.biometrics.script(BiometricError.INVALIDATED)
         val deletionsBefore = fixture.biometrics.deletions
         expectUnlockError(UnlockError.CodeRequired(CodeRequiredReason.ENROLLMENT_CHANGED)) { vault.unlockWithBiometrics("r", "c") }
         assertEquals(deletionsBefore + 1, fixture.biometrics.deletions)
         assertEquals(QuickUnlockStatus.CodeRequired(CodeRequiredReason.KEY_PROBLEM), vault.quickUnlockStatus())
-        vault.unlock(CODE)
+        assertTrue(vault.rearmQuickUnlock(vault.unlock(CODE), "r", "c"))
         assertEquals(fingerprint, vault.quickUnlockStatus())
     }
 
     @Test
     fun keyFailureAsksForTheCodeOnceAndRewraps() = runBlocking {
         val created = vault.create(CODE, CODE)
-        vault.enableQuickUnlock(CODE)
+        vault.enableQuickUnlock(CODE, "r", "c")
         fixture.biometrics.script(BiometricError.KEY_FAILURE)
         expectUnlockError(UnlockError.CodeRequired(CodeRequiredReason.KEY_PROBLEM)) { vault.unlockWithBiometrics("r", "c") }
         assertEquals(QuickUnlockStatus.CodeRequired(CodeRequiredReason.KEY_PROBLEM), vault.quickUnlockStatus())
-        vault.unlock(CODE)
+        assertTrue(vault.rearmQuickUnlock(vault.unlock(CODE), "r", "c"))
         assertEquals(fingerprint, vault.quickUnlockStatus())
         assertTrue(vault.unlockWithBiometrics("r", "c").matches(created))
     }
@@ -234,9 +239,9 @@ class VaultControllerTest {
     fun systemLockoutAndUnavailableHardware() = runBlocking {
         vault.create(CODE, CODE)
         fixture.biometrics.availabilityValue = BiometricAvailability.NONE
-        expectUnlockError(UnlockError.CodeRequired(CodeRequiredReason.UNAVAILABLE)) { vault.enableQuickUnlock(CODE) }
+        expectUnlockError(UnlockError.CodeRequired(CodeRequiredReason.UNAVAILABLE)) { vault.enableQuickUnlock(CODE, "r", "c") }
         fixture.biometrics.availabilityValue = BiometricAvailability(BiometryKind.FINGERPRINT, enrolled = true)
-        vault.enableQuickUnlock(CODE)
+        vault.enableQuickUnlock(CODE, "r", "c")
         fixture.biometrics.availabilityValue = BiometricAvailability(BiometryKind.FINGERPRINT, enrolled = true, lockedOut = true)
         assertEquals(QuickUnlockStatus.CodeRequired(CodeRequiredReason.SYSTEM_LOCKOUT), vault.quickUnlockStatus())
         fixture.biometrics.availabilityValue = BiometricAvailability(BiometryKind.FINGERPRINT, enrolled = false)
@@ -246,7 +251,7 @@ class VaultControllerTest {
     @Test
     fun systemLockoutAtThePromptDoesNotCount() = runBlocking {
         vault.create(CODE, CODE)
-        vault.enableQuickUnlock(CODE)
+        vault.enableQuickUnlock(CODE, "r", "c")
         fixture.biometrics.script(BiometricError.FAILED, BiometricError.LOCKOUT)
         expectUnlockError(UnlockError.Biometric(BiometricError.FAILED)) { vault.unlockWithBiometrics("r", "c") }
         expectUnlockError(UnlockError.CodeRequired(CodeRequiredReason.SYSTEM_LOCKOUT)) { vault.unlockWithBiometrics("r", "c") }
@@ -260,7 +265,7 @@ class VaultControllerTest {
     @Test
     fun changingTheCodeKeepsQuickUnlock() = runBlocking {
         val created = vault.create(CODE, CODE)
-        vault.enableQuickUnlock(CODE)
+        vault.enableQuickUnlock(CODE, "r", "c")
         vault.changeCode(CODE, OTHER_CODE, OTHER_CODE)
         expectUnlockError(UnlockError.Vault(VaultError.WrongCode)) { vault.unlock(CODE) }
         fixture.pass(1.seconds)
@@ -286,7 +291,7 @@ class VaultControllerTest {
     @Test
     fun destroyingKeysShredsTheVault() = runBlocking {
         vault.create(CODE, CODE)
-        vault.enableQuickUnlock(CODE)
+        vault.enableQuickUnlock(CODE, "r", "c")
         vault.destroyKeys()
         assertFalse(vault.hasVault)
         assertEquals(0, fixture.items.count)
@@ -310,7 +315,7 @@ class VaultControllerTest {
     @Test
     fun theOptionalWipeFiringDuringACodeChangeAlsoShredsQuickUnlock() = runBlocking {
         vault.create(CODE, CODE)
-        vault.enableQuickUnlock(CODE)
+        vault.enableQuickUnlock(CODE, "r", "c")
         vault.setWipeAfterTenFailures(true)
         var wiped = false
         repeat(10) {
@@ -399,7 +404,7 @@ class VaultControllerTest {
     @Test
     fun aCodeUnlockDuringTheBiometricPromptIsBusy() = runBlocking {
         vault.create(CODE, CODE)
-        vault.enableQuickUnlock(CODE)
+        vault.enableQuickUnlock(CODE, "r", "c")
         val gate = CompletableDeferred<Unit>()
         fixture.biometrics.gate = gate
         val prompt = async(Dispatchers.Default) { vault.unlockWithBiometrics("r", "c") }
@@ -417,7 +422,7 @@ class VaultControllerTest {
     @Test
     fun aFailureIsCountedBeforeThePromptAppears() = runBlocking {
         vault.create(CODE, CODE)
-        vault.enableQuickUnlock(CODE)
+        vault.enableQuickUnlock(CODE, "r", "c")
         val gate = CompletableDeferred<Unit>()
         fixture.biometrics.gate = gate
         val prompt = async(Dispatchers.Default) { vault.unlockWithBiometrics("r", "c") }
@@ -434,7 +439,7 @@ class VaultControllerTest {
     @Test
     fun cancellingThePromptFromTheAppDoesNotCount() = runBlocking {
         vault.create(CODE, CODE)
-        vault.enableQuickUnlock(CODE)
+        vault.enableQuickUnlock(CODE, "r", "c")
         fixture.biometrics.gate = CompletableDeferred()
         val prompt = async(Dispatchers.Default) { vault.unlockWithBiometrics("r", "c") }
         while (fixture.biometrics.prompts.isEmpty()) yield()
@@ -453,7 +458,7 @@ class VaultControllerTest {
     @Test
     fun quickUnlockSettingsSurviveARestart() = runBlocking {
         val created = vault.create(CODE, CODE)
-        vault.enableQuickUnlock(CODE)
+        vault.enableQuickUnlock(CODE, "r", "c")
         vault.setWipeAfterTenFailures(true)
         val restarted = fixture.reopened()
         assertTrue(restarted.wipeAfterTenFailures)

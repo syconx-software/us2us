@@ -26,6 +26,8 @@ zxing = "3.5.4"
 # Same SQLCipher minor as ios/Us2usAppCore/Package.resolved (4.19).
 sqlcipherAndroid = "4.19.1"
 androidxSqlite = "2.7.1"
+# Calls pqkit (android/vendor/pqkit, sealed envelope v2) from its UniFFI Kotlin; the version mail/ pins too.
+jna = "5.17.0"
 exifinterface = "1.4.2"
 robolectric = "4.17"
 roborazzi = "1.76.0"
@@ -74,6 +76,8 @@ media3-transformer = { module = "androidx.media3:media3-transformer", version.re
 media3-ui-compose = { module = "androidx.media3:media3-ui-compose", version.ref = "media3" }
 zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
 sqlcipher-android = { module = "net.zetetic:sqlcipher-android", version.ref = "sqlcipherAndroid" }
+# The @aar (Android libjnidispatch.so) for the app; the plain jar (desktop dispatch) for JVM tests.
+jna = { module = "net.java.dev.jna:jna", version.ref = "jna" }
 androidx-sqlite = { module = "androidx.sqlite:sqlite", version.ref = "androidxSqlite" }
 androidx-exifinterface = { module = "androidx.exifinterface:exifinterface", version.ref = "exifinterface" }
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }

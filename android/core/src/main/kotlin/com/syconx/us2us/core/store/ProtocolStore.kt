@@ -131,10 +131,40 @@ class ProtocolStore(
         storage.loadIdentity(name)?.let { storage.storeIdentity(name, update(it)) }
     }
 
-    /** Forgets a contact's identity and sessions ("leave no trace", PROTOCOL.md §8.2). */
+    /** Forgets a contact's identity, sessions and envelope key ("leave no trace", PROTOCOL.md §8.2). */
     fun forget(accountId: AccountId) = synchronized(lock) {
         storage.removeAllSessions(accountId.toString())
         storage.removeIdentity(accountId.toString())
+        storage.removeEnvelopeKey(accountId.toString())
+    }
+
+    // Envelope keys (PROTOCOL.md §6.5)
+
+    /** The pinned envelope public key of [accountId], if it was pinned under the identity key stored now. */
+    fun envelopeKey(accountId: AccountId): StoredEnvelopeKey? = synchronized(lock) {
+        val name = accountId.toString()
+        val identity = storage.loadIdentity(name) ?: return null
+        storage.loadEnvelopeKey(name)?.takeIf { it.identityKey.contentEquals(identity.identityKey) }
+    }
+
+    /**
+     * Pins a verified envelope key of [accountId] signed by [identityKey], unless a record of the
+     * same identity key at least as new is pinned already. Returns whether it pinned.
+     */
+    fun pinEnvelopeKey(accountId: AccountId, identityKey: IdentityKey, publicKey: ByteArray, createdAt: Long): Boolean =
+        synchronized(lock) {
+            val name = accountId.toString()
+            val serialized = identityKey.serialize()
+            val pinned = storage.loadEnvelopeKey(name)
+            if (pinned != null && pinned.identityKey.contentEquals(serialized) && pinned.createdAt >= createdAt) return false
+            storage.storeEnvelopeKey(name, StoredEnvelopeKey(serialized, publicKey.copyOf(), createdAt))
+            true
+        }
+
+    /** Forgets the envelope key of [accountId]: its app said it cannot open envelope v2. */
+    fun unpinEnvelopeKey(accountId: AccountId) = synchronized(lock) {
+        val name = accountId.toString()
+        if (storage.loadEnvelopeKey(name) != null) storage.removeEnvelopeKey(name)
     }
 
     // PreKeyStore
