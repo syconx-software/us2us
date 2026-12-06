@@ -18,8 +18,8 @@ android {
         applicationId = "com.syconx.us2us"
         minSdk = 28
         targetSdk = 36
-        versionCode = 18
-        versionName = "1.1.7"
+        versionCode = 19
+        versionName = "1.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     compileOptions {
