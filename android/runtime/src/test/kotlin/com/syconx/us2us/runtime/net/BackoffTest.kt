@@ -53,4 +53,17 @@ class BackoffTest {
         assertEquals(RelayFailure.Transient, RelayFailure.of(RelayStreamException(closeCode = 1001)))
         assertEquals(RelayFailure.Transient, RelayFailure.of(IllegalStateException()))
     }
+
+    /** `426` (PROTOCOL.md §2.2) on a request, the core's refused upgrade or a stream's end: only an update helps. */
+    @Test
+    fun aRelayThatNoLongerServesThisAppIsClassifiedAsUpdateRequired() {
+        assertEquals(RelayFailure.UpdateRequired, RelayFailure.of(RelayException(426, RelayErrorCode.APP_UPDATE_REQUIRED, "update")))
+        assertEquals(RelayFailure.UpdateRequired, RelayFailure.of(RelayException(426, RelayErrorCode.UNKNOWN, "a proxy's body")))
+        assertEquals(RelayFailure.UpdateRequired, RelayFailure.of(ConnectionRejectedException(null, 426)))
+        assertEquals(RelayFailure.UpdateRequired, RelayFailure.of(RelayStreamException(httpStatus = 426)))
+        assertEquals(RelayFailure.UpdateRequired, RelayFailure.of(IOException("outer", RelayException(426, RelayErrorCode.APP_UPDATE_REQUIRED, "x"))))
+        assertEquals(RelayFailure.Revoked, RelayFailure.of(ConnectionRejectedException(null, 401)))
+        assertEquals(RelayFailure.Transient, RelayFailure.of(RelayException(503, RelayErrorCode.INTERNAL, "busy")))
+        assertEquals(500.milliseconds, Backoff(random = { it.start }).delay(1, after = ConnectionRejectedException(null, 426)))
+    }
 }

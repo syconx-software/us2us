@@ -98,6 +98,11 @@ enum ConnectionState: Hashable, Sendable {
     /// (PROTOCOL §4.3): nothing is retried and the app shows
     /// `AccountSuspendedView` over everything. Nothing on the phone is deleted.
     case suspended
+    /// The relay no longer serves this version of the app (PROTOCOL §2.2),
+    /// found by any request of this process, onboarding included: nothing is
+    /// retried and the app shows `UpdateRequiredView` over everything.
+    /// Nothing on the phone is deleted.
+    case updateRequired
 }
 
 // MARK: - Messages

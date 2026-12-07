@@ -241,6 +241,23 @@
         }
       }
     },
+    "error.relay.app_update_required" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This version of the app is no longer supported. Please update it."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uygulamanın bu sürümü artık desteklenmiyor. Lütfen güncelle."
+          }
+        }
+      }
+    },
     "error.relay.bad_request" : {
       "extractionState" : "manual",
       "localizations" : {

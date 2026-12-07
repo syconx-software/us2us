@@ -35,7 +35,11 @@ internal sealed interface SendResult {
     /** Transient: back off ([retryAfterSeconds] from the relay, when it said so). */
     data class Retry(val code: String, val retryAfterSeconds: Double?) : SendResult
 
-    /** Blocked until the user acts (changed safety number) or the token problem is solved; kept as it is. */
+    /**
+     * Blocked until the user acts (changed safety number), the token problem is solved, or the app
+     * is updated (the relay no longer serves it, `426`, PROTOCOL.md §2.2); kept as it is and never
+     * failed. After a `426` nothing is tried until a connection reaches its backlog again.
+     */
     data object Hold : SendResult
 
     /** Permanent: given up; the message shows *Failed*. [code] is a fixed category, never content. */
@@ -64,7 +68,7 @@ internal suspend fun MessagingEngine.outboxLoop() {
  * entry is due.
  */
 internal suspend fun MessagingEngine.flushOutbox(): Instant? {
-    if (!running) return null
+    if (!running || refusedByRelay) return null
     val entries = try {
         read { it.outbox.all() }
     } catch (_: Exception) {
@@ -80,7 +84,7 @@ internal suspend fun MessagingEngine.flushOutbox(): Instant? {
         nextDue = nextDue?.let { minOf(it, at) } ?: at
     }
     for ((recipient, queue) in queues) {
-        if (!running || !currentCoroutineContext().isActive) return null
+        if (!running || refusedByRelay || !currentCoroutineContext().isActive) return null
         while (running && currentCoroutineContext().isActive) {
             var head = queue.firstOrNull() ?: break
             val now = clock.now()
@@ -199,6 +203,12 @@ internal fun MessagingEngine.classify(error: Exception, contact: StoredContact):
     }
     is AccessKeyRequiredException, is IllegalArgumentException -> SendResult.Drop("invalid")
     is RelayException -> when {
+        // Nothing is sent until the app is updated; the message waits for the new version (§2.2),
+        // and nothing else is tried meanwhile.
+        error.isUpdateRequired -> {
+            refusedByRelay = true
+            SendResult.Hold
+        }
         error.httpStatus == 404 -> SendResult.Drop("not_found")
         error.httpStatus == 403 && error.code == RelayErrorCode.ACCESS_DENIED -> {
             if (contact.theirAccessKey != null) {

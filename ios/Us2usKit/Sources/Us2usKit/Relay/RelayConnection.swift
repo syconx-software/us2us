@@ -16,16 +16,22 @@ public final class RelayConnection: Sendable {
     /// Ends when the socket closes: normally after ``close()``, otherwise with
     /// a ``RelayError`` (`.connectionReplaced` for close code 4001,
     /// `.server(status: 401, …)` for a rejected token,
-    /// ``RelayError/accountSuspended`` for a suspended account).
+    /// ``RelayError/accountSuspended`` for a suspended account,
+    /// ``RelayError/appUpdateRequired`` for an app the relay no longer serves).
     public let events: AsyncThrowingStream<RelayEvent, Error>
 
     private let task: URLSessionWebSocketTask
     private let continuation: AsyncThrowingStream<RelayEvent, Error>.Continuation
     private let workers = Locked<[Task<Void, Never>]>([])
     private let closedByClient = Locked(false)
+    /// Told when the upgrade was refused with `426` (§2.2), before ``events`` ends.
+    private let onUpdateRequired: (@Sendable () -> Void)?
 
-    init(task: URLSessionWebSocketTask, keepAliveInterval: TimeInterval) {
+    init(
+        task: URLSessionWebSocketTask, keepAliveInterval: TimeInterval, onUpdateRequired: (@Sendable () -> Void)? = nil
+    ) {
         self.task = task
+        self.onUpdateRequired = onUpdateRequired
         (events, continuation) = AsyncThrowingStream.makeStream(of: RelayEvent.self)
         continuation.onTermination = { [task, workers] _ in
             task.cancel(with: .goingAway, reason: nil)
@@ -93,7 +99,9 @@ public final class RelayConnection: Sendable {
             if closedByClient.withLock({ $0 }) {
                 continuation.finish()
             } else {
-                continuation.finish(throwing: closeError(for: error))
+                let failure = closeError(for: error)
+                if failure.isAppUpdateRequired { onUpdateRequired?() }
+                continuation.finish(throwing: failure)
             }
         }
     }
@@ -105,12 +113,14 @@ public final class RelayConnection: Sendable {
     }
 
     /// Why the socket ended: the upgrade's refusal (`401` a rejected token,
-    /// `403` a suspended account — the only `403` an upgrade gets, §4.3),
-    /// else the close code (§4.7).
+    /// `403` a suspended account — the only `403` an upgrade gets, §4.3,
+    /// `426` an app below the relay's minimum generation, §2.2), else the
+    /// close code (§4.7).
     static func closeError(upgradeStatus: Int?, closeCode: Int, underlying error: Error) -> RelayError {
         switch upgradeStatus {
         case 401?: return .server(status: 401, code: .unauthorized, message: nil)
         case 403?: return .accountSuspended
+        case 426?: return .appUpdateRequired
         default: break
         }
         switch closeCode {

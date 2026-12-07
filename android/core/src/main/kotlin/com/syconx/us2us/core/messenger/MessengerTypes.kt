@@ -331,6 +331,9 @@ class AccessKeyRequiredException(val accountId: AccountId) : Exception("no acces
 class SendNotAllowedException(val accountId: AccountId, val state: ContactState) :
     Exception("cannot send to $accountId in state $state")
 
-/** The relay rejected this connection for good: another connection replaced it, or the token is invalid. */
+/**
+ * The relay rejected this connection for good: another connection replaced it, the token is
+ * invalid, or the relay no longer serves this app ([httpStatus] `426`, PROTOCOL.md §2.2).
+ */
 class ConnectionRejectedException(val code: Int?, val httpStatus: Int?) :
     Exception("relay rejected the connection (close code $code, HTTP $httpStatus)")

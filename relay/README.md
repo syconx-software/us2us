@@ -698,6 +698,7 @@ stop the relay at startup with a list of every problem.
 | `INACTIVE_ACCOUNT_DAYS` | 180 | Delete accounts without connection |
 | `RETENTION_INTERVAL_SECONDS` | 300 | Sweep interval |
 | `SUSPENSION_CHECK_SECONDS` | 10 | How often the list of suspended accounts is read; a suspension takes effect within this time ([Acting on a report](#acting-on-a-report)) |
+| `MIN_CLIENT_GENERATION` | unset (off) | Oldest app generation served (`X-Us2us-Generation`, none = 1; PROTOCOL.md §2.2); older apps get `426 app_update_required` on every request and WebSocket upgrade except `/v1/health` |
 | `RATE_LIMIT_POW` | 30/min | per IP |
 | `RATE_LIMIT_REGISTER` | 5/hour | per IP, failed attempts included |
 | `RATE_LIMIT_REGISTER_PREFIX` | 20/hour | per IPv6 /48 (an IPv4 address: its own bucket) |

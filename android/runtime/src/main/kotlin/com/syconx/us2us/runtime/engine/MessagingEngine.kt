@@ -104,6 +104,13 @@ class MessagingEngine(
 
     /** Contacts whose changed safety number blocks sending. */
     internal val held = HashSet<AccountId>()
+
+    /**
+     * The relay answered `426 app_update_required` (§2.2): this version sends nothing more — every
+     * other try would be refused the same way. The outbox stays as it is; a connection that reaches
+     * its backlog again (the relay serves this app after all) lifts it.
+     */
+    internal var refusedByRelay = false
     internal var running = false
     internal var connected = false
     internal var lastMaintenance: Instant? = null
@@ -270,6 +277,7 @@ class MessagingEngine(
     suspend fun connectionReachedQueueEmpty() = serialized {
         if (!running) return@serialized
         connected = true
+        refusedByRelay = false
         outboxWake.signal()
         // A connection that keeps dropping right after its backlog must not fan ONLINE out to every
         // contact each time (§8.6, §1.1): within the refresh interval the last announcement holds.

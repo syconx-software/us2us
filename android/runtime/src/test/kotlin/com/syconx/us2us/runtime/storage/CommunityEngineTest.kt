@@ -182,6 +182,56 @@ class CommunityEngineTest {
         assertTrue(sends.contains(d.accountId.toString() to second.toString()))
     }
 
+    /** PROTOCOL.md §2.2: a relay that no longer serves this app refused the app, not a delivery or a blob token. */
+    @Test fun aRelayThatNoLongerServesThisAppKeepsTheOutboxAndTheDeleteTokens() = runBlocking {
+        val owned = Owned(members = 2)
+        val (a, b) = owned.others
+        val message = owned.message("after the update")
+        storage.write { owned.queue(message, a); owned.queue(message, b) }
+        // A photo deleted for everyone just now, its blob still to be deleted with its token.
+        val photo = newAccountId()
+        val now = System.currentTimeMillis()
+        owned.repository.add(StoredCommunityMessage(owned.state.id, owned.account.accountId, photo, now, "", "sent", attachment = sampleAttachment()))
+        owned.repository.uploaded(owned.state.id, photo, sampleAttachment(), ByteArray(32) { 7 }, now)
+        owned.repository.applyDelete(owned.state.id, owned.account.accountId, photo, CommunityDeletion.SENDER, now)
+        assertEquals(1, owned.repository.blobsToDelete().size)
+
+        var refusing = true
+        val sends = ArrayList<String>()
+        val blobDeletes = ArrayList<String>()
+        route { request ->
+            val path = request.url.encodedPath
+            when {
+                path == "/v1/communities/mine" -> json("""{"communities":[${owned.signedJson}]}""")
+                path == "/v1/communities/inbox" -> json("""{"envelopes":[],"more":false}""")
+                path.contains("/messages/") -> {
+                    sends += path.split("/").takeLast(2).first()
+                    if (refusing) status(426, "app_update_required") else MockResponse.Builder().code(202).body("""{"id":"AAAAAAAAAAAAAAAAAAAAAA","serverTimestamp":1234}""").build()
+                }
+                path.startsWith("/v1/media/") && request.method == "DELETE" -> {
+                    blobDeletes += path
+                    if (refusing) status(426, "app_update_required") else MockResponse.Builder().code(204).build()
+                }
+                else -> null
+            }
+        }
+        owned.engine.sync()
+
+        assertEquals("both deliveries stay queued", setOf(a.accountId, b.accountId), owned.repository.pending().map { it.recipient }.toSet())
+        assertEquals("pending", owned.status(message))
+        assertEquals("every flush of the pass ends at its first refusal: the other recipient is not tried", 1, sends.toSet().size)
+        assertTrue("the blob was asked for", blobDeletes.isNotEmpty())
+        assertEquals("the delete token is kept", 1, owned.repository.blobsToDelete().size)
+
+        // The updated app (the relay serving it again) sends both and deletes the blob.
+        refusing = false
+        sends.clear()
+        owned.engine.sync()
+        assertTrue(owned.repository.pending().isEmpty())
+        assertEquals(setOf(a.accountId.toString(), b.accountId.toString()), sends.toSet())
+        assertTrue(owned.repository.blobsToDelete().isEmpty())
+    }
+
     @Test fun anEmptyInboxPageWithMoreBehindItKeepsPaging() = runBlocking {
         val owned = Owned(members = 1)
         var pages = 0

@@ -22,6 +22,12 @@ enum class RelayErrorCode(val wire: String) {
 
     /** `429` with `Retry-After`: the recipient's community mail (or this sender's share of it) is full. */
     COMMUNITY_INBOX_FULL("community_inbox_full"),
+
+    /**
+     * `426`: this app's client generation is below the relay's minimum (§2.2). Retrying does not
+     * help, only an update of the app does; see [RelayException.isUpdateRequired].
+     */
+    APP_UPDATE_REQUIRED("app_update_required"),
     INTERNAL("internal"),
 
     /** A code this client does not know yet, or a non-JSON error from a proxy in front of the relay. */
@@ -46,4 +52,17 @@ class RelayException(
     val retryAfterSeconds: Long? = null,
     /** The account's highest avatar version from the `X-Avatar-Version` header of a `409 stale_version` (§4.12). */
     val avatarVersion: Long? = null,
-) : IOException("relay error $httpStatus ${code.wire}: $relayMessage")
+) : IOException("relay error $httpStatus ${code.wire}: $relayMessage") {
+    /**
+     * The relay no longer serves this app (`426 app_update_required`, PROTOCOL.md §2.2): nothing
+     * the app sends will be taken until it is updated. The status alone decides it, as for a
+     * refused WebSocket upgrade: the one other `426` (`GET /v1/ws` without an upgrade) is never
+     * sent by the app.
+     */
+    val isUpdateRequired: Boolean get() = httpStatus == HTTP_UPGRADE_REQUIRED || code == RelayErrorCode.APP_UPDATE_REQUIRED
+
+    companion object {
+        /** `426 Upgrade Required`: the relay's answer to a client generation below its minimum (§2.1, §2.2). */
+        const val HTTP_UPGRADE_REQUIRED = 426
+    }
+}

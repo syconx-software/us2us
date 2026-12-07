@@ -110,4 +110,14 @@ describe('loadConfig', () => {
     expect(loadConfig({ ...base, TRUST_PROXY_FROM: '10.0.0.2, ::1', TRUST_PROXY_HEADER: 'X-Real-IP' }))
       .toMatchObject({ trustProxyFrom: ['10.0.0.2', '::1'], trustProxyHeader: 'x-real-ip' })
   })
+
+  it('leaves the minimum-client gate off unless MIN_CLIENT_GENERATION is set, and checks it', () => {
+    expect(loadConfig(base).minClientGeneration).toBeNull()
+    expect(loadConfig({ ...base, MIN_CLIENT_GENERATION: '  ' }).minClientGeneration).toBeNull()
+    expect(loadConfig({ ...base, MIN_CLIENT_GENERATION: '2' }).minClientGeneration).toBe(2)
+    expect(loadConfig({ ...base, MIN_CLIENT_GENERATION: '1' }).minClientGeneration).toBe(1)
+    for (const value of ['0', '-1', '2.5', 'two', '1000001']) {
+      expect(problems({ MIN_CLIENT_GENERATION: value }), value).toEqual([expect.stringContaining('MIN_CLIENT_GENERATION')])
+    }
+  })
 })

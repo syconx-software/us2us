@@ -233,6 +233,7 @@ enum class LiveConnection {
     WaitingForNetwork,
     Retrying,
     Revoked,
+    UpdateRequired,
     ;
 
     companion object
@@ -663,5 +664,6 @@ object LiveMapping {
         LiveConnection.Connecting, LiveConnection.Retrying -> ConnectionState.Connecting
         LiveConnection.Offline, LiveConnection.WaitingForNetwork -> ConnectionState.Closed
         LiveConnection.Revoked -> ConnectionState.Revoked
+        LiveConnection.UpdateRequired -> ConnectionState.UpdateRequired
     }
 }

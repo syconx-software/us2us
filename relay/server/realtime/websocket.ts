@@ -1,6 +1,7 @@
 import type { Hooks, Peer } from 'crossws'
 import { authenticateToken } from '../http/auth'
 import { resolveClientAddress } from '../lib/client-address'
+import { CLIENT_GENERATION_HEADER, requireClientGeneration } from '../lib/client-generation'
 import { ApiError, describeError, internalError, notFound, rateLimited } from '../lib/errors'
 import { ipRateKey } from '../lib/rate-limit'
 import { envelopeIds } from '../lib/validation'
@@ -67,7 +68,9 @@ export function refuseOtherUpgrades(request: UpgradeRequest): Response | undefin
 /** WebSocket protocol of PROTOCOL.md §4.7. */
 export const relayWebSocketHooks: Partial<Hooks> = {
   // Authentication happens here, before the 101 response: a missing or wrong
-  // X-Auth-Token is answered with HTTP 401 and never becomes a socket.
+  // X-Auth-Token is answered with HTTP 401 and never becomes a socket. An app
+  // older than MIN_CLIENT_GENERATION is answered 426 (§2.2) before its token
+  // is looked up; apps see only the status of a refused upgrade.
   async upgrade(request) {
     try {
       const relay = useRelay()
@@ -77,6 +80,7 @@ export const relayWebSocketHooks: Partial<Hooks> = {
         relay.noteRateLimitedAddress('ws-connect', address)
         return refuse(rateLimited(limit.retryAfterSeconds))
       }
+      requireClientGeneration(relay.config.minClientGeneration, request.headers.get(CLIENT_GENERATION_HEADER))
       // A missing or unknown token is answered 401 (counted against the
       // address, §4.11), an address over that limit 429.
       const account = await authenticateToken(relay, address, request.headers.get('x-auth-token'))

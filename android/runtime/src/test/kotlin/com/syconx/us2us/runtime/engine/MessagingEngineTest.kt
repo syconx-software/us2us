@@ -18,6 +18,7 @@ import com.syconx.us2us.core.relay.RelayErrorCode
 import com.syconx.us2us.core.relay.RelayException
 import com.syconx.us2us.core.username.Username
 import com.syconx.us2us.runtime.media.PreparedMedia
+import com.syconx.us2us.runtime.storage.OutboxState
 import com.syconx.us2us.runtime.storage.RandomIds
 import com.syconx.us2us.runtime.support.eventually
 import com.syconx.us2us.runtime.support.settle
@@ -47,6 +48,7 @@ import java.io.IOException
 import java.security.SecureRandom
 import java.util.UUID
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 /** The iOS `MessagingEngineTests`, case by case, on the storage and a fake backend. */
@@ -394,6 +396,34 @@ class MessagingEngineTest {
         eventually { fixture.messages(peer).first().status == OutgoingStatus.FAILED }
         engine.resend(id, peer)
         eventually { fixture.messages(peer).first().status == OutgoingStatus.SENT }
+    }
+
+    @Test
+    fun aRelayThatNoLongerServesThisAppHoldsTheMessageForTheNewVersion() = runBlocking {
+        val peer = fixture.acceptedContact()
+        fixture.start()
+        // §2.2: 426 is neither a failure of the message nor a reason to retry on a timer.
+        backend.failNextSend(peer, RelayException(426, RelayErrorCode.APP_UPDATE_REQUIRED, "update"))
+        engine.send(OutgoingContent.Text("after the update"), peer)
+        settle()
+        // A retry would have been due long before this, and the next send wakes the outbox: neither
+        // tries again (the next attempt would get through here).
+        fixture.clock.advance(1.minutes)
+        engine.send(OutgoingContent.Text("and this"), peer)
+        settle()
+        assertTrue(backend.sent(peer).isEmpty())
+        assertTrue(fixture.messages(peer).all { it.status == OutgoingStatus.SENDING })
+        val entries = fixture.outbox()
+        assertEquals(2, entries.size)
+        for (entry in entries) {
+            assertEquals(OutboxState.READY, entry.state)
+            assertEquals(0, entry.attempts)
+            assertNull(entry.lastError)
+        }
+        // The updated app's first connection sends them as they were.
+        engine.connectionReachedQueueEmpty()
+        eventually { fixture.messages(peer).all { it.status == OutgoingStatus.SENT } }
+        assertEquals(2, backend.sent(peer).size)
     }
 
     @Test

@@ -1,6 +1,11 @@
 package com.syconx.us2us.runtime.net
 
+import com.syconx.us2us.core.relay.RelayClient
+import com.syconx.us2us.core.relay.RelayException
+import com.syconx.us2us.core.relay.SocketEvent
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import okhttp3.Request
@@ -78,8 +83,48 @@ class NetworkPolicyTest {
             val relay = NetworkPolicy.makeRelayClient(url)
             runCatching { relay.health() }
             val request = server.takeRequest()
+            // The pinned headers (PROTOCOL.md §2.2, §4.6): the client generation is the one header that may
+            // differ between apps, and only between updated and not yet updated ones.
             assertEquals("us2us", request.headers["User-Agent"])
+            assertEquals("en", request.headers["Accept-Language"])
+            assertEquals("2", request.headers["X-Us2us-Generation"])
             assertTrue(request.target.endsWith("/v1/health"))
+        }
+    }
+
+    @Test
+    fun a426OnAnyRequestOrTheUpgradeRaisesTheUpdateRequirement() = runBlocking {
+        MockWebServer().use { server ->
+            val refused = """{"error":{"code":"app_update_required","message":"This version is no longer supported. Please update the app to continue."}}"""
+            server.enqueue(MockResponse.Builder().code(503).body("""{"error":{"code":"internal","message":"busy"}}""").build())
+            server.enqueue(MockResponse.Builder().code(401).body("""{"error":{"code":"unauthorized","message":"no"}}""").build())
+            server.enqueue(MockResponse.Builder().code(426).body(refused).build())
+            server.enqueue(MockResponse.Builder().code(426).body(refused).build())
+            server.start(InetAddress.getByName("127.0.0.1"), 0)
+            val url = "http://127.0.0.1:${server.port}/"
+
+            // Other errors leave it alone.
+            val updates = UpdateRequirement()
+            val relay = NetworkPolicy.makeRelayClient(url, updates)
+            assertThrows(RelayException::class.java) { runBlocking { relay.health() } }
+            assertThrows(RelayException::class.java) { runBlocking { relay.registrationChallenge() } }
+            assertFalse(updates.isRequired.value)
+
+            // An HTTP 426: the error still reaches the caller, typed.
+            val error = assertThrows(RelayException::class.java) { runBlocking { relay.registrationChallenge() } }
+            assertTrue(error.isUpdateRequired)
+            assertTrue(updates.isRequired.value)
+
+            // The WebSocket upgrade goes through the same client (interceptors included).
+            val socketUpdates = UpdateRequirement()
+            val socket = NetworkPolicy.makeRelayClient(url, socketUpdates).withAuthToken(com.syconx.us2us.core.AuthToken(ByteArray(32) { 1 }))
+            val failed = withTimeout(10_000) { socket.openSocket().events.toList() }.single() as SocketEvent.Failed
+            assertEquals(426, failed.httpStatus)
+            assertTrue(socketUpdates.isRequired.value)
+            val upgrade = (1..4).map { server.takeRequest() }.last()
+            assertEquals("websocket", upgrade.headers["Upgrade"])
+            assertEquals(RelayClient.CLIENT_GENERATION.toString(), upgrade.headers["X-Us2us-Generation"])
+            assertEquals("us2us", upgrade.headers["User-Agent"])
         }
     }
 }

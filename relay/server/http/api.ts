@@ -9,6 +9,7 @@ import {
   type H3Event,
 } from 'h3'
 import { resolveClientAddress } from '../lib/client-address'
+import { CLIENT_GENERATION_HEADER, requireClientGeneration } from '../lib/client-generation'
 import type { Rate } from '../lib/config'
 import { decodeB64uExact, parseUuid } from '../lib/encoding'
 import { ApiError, badRequest, describeError, internalError, notFound, payloadTooLarge, rateLimited } from '../lib/errors'
@@ -40,19 +41,32 @@ const STALL_TIMEOUT_MS = 15_000
  */
 const MAX_REQUESTS_PER_ACCOUNT = 64
 
+export interface ApiHandlerOptions {
+  /** Served to every client generation (§2.2): `/v1/health` only. */
+  ungated?: boolean
+}
+
 /**
  * Wraps a /v1 handler: sets the API headers, drops stalled connections and
  * turns every failure into the §2.1 error body. Unexpected errors are logged
  * by code only (never with the query parameters or bodies that drizzle and
  * others put in messages) and answered with 500 `internal`. Every 401 counts
- * against the client's failed-token budget (§4.11).
+ * against the client's failed-token budget (§4.11). Unless `ungated`, a
+ * client older than MIN_CLIENT_GENERATION gets `426 app_update_required`
+ * (§2.2) before the handler runs, so nothing is read or changed for it.
  */
-export function defineApiHandler<T>(handler: (event: H3Event<EventHandlerRequest>) => Promise<T> | T) {
+export function defineApiHandler<T>(
+  handler: (event: H3Event<EventHandlerRequest>) => Promise<T> | T,
+  options: ApiHandlerOptions = {},
+) {
   return defineEventHandler(async (event) => {
     setResponseHeaders(event, API_HEADERS)
     const { res } = event.node
     res.setTimeout(STALL_TIMEOUT_MS, () => res.destroy())
     try {
+      if (!options.ungated) {
+        requireClientGeneration(useRelay().config.minClientGeneration, getRequestHeader(event, CLIENT_GENERATION_HEADER))
+      }
       return await handler(event)
     } catch (error) {
       if (res.headersSent) {
@@ -82,7 +96,7 @@ type Handler = (event: H3Event<EventHandlerRequest>) => unknown
  * to a less specific route (the website, in development); this way every
  * /v1 response, including 405, is JSON in the §2.1 format.
  */
-export function defineApiRoute(handlers: Partial<Record<Method, Handler>>) {
+export function defineApiRoute(handlers: Partial<Record<Method, Handler>>, options: ApiHandlerOptions = {}) {
   const allow = Object.keys(handlers).join(', ')
   return defineApiHandler((event) => {
     const handler = handlers[event.method as Method]
@@ -91,7 +105,7 @@ export function defineApiRoute(handlers: Partial<Record<Method, Handler>>) {
       throw new ApiError(405, 'bad_request', `method not allowed; use ${allow}`)
     }
     return handler(event)
-  })
+  }, options)
 }
 
 /** `/v1` and unknown paths under it answer in the API's error format, not with a web page. */

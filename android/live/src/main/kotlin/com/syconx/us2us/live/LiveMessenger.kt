@@ -75,6 +75,7 @@ object LiveMessenger {
         RuntimeString.LINE_OFFLINE -> R.string.runtime_line_offline
         RuntimeString.LINE_WAITING_FOR_NETWORK -> R.string.runtime_line_waiting_for_network
         RuntimeString.LINE_REVOKED -> R.string.runtime_line_revoked
+        RuntimeString.LINE_UPDATE_REQUIRED -> R.string.runtime_line_update_required
         RuntimeString.LINE_LOCKED -> R.string.runtime_line_locked
     }
 }

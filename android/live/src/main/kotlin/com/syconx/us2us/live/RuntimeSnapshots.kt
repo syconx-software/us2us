@@ -173,6 +173,7 @@ internal fun LiveConnection.Companion.of(status: ConnectionStatus): LiveConnecti
     ConnectionStatus.WaitingForNetwork -> LiveConnection.WaitingForNetwork
     is ConnectionStatus.Retrying -> LiveConnection.Retrying
     ConnectionStatus.Revoked -> LiveConnection.Revoked
+    ConnectionStatus.UpdateRequired -> LiveConnection.UpdateRequired
 }
 
 internal fun LiveAvatar.Companion.of(picture: ProfilePicture?): LiveAvatar = when (picture) {

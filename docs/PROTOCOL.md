@@ -526,10 +526,48 @@ Every non-2xx response except `416` (§4.9) has the body:
 | 413 | `payload_too_large` | body exceeds limit |
 | 416 | — | unsatisfiable `Range` (§4.9), empty body |
 | 426 | `bad_request` | `GET /v1/ws` without a WebSocket upgrade |
+| 426 | `app_update_required` | the app's client generation is below the relay's minimum (§2.2); only updating the app helps. Also the status of a refused WebSocket upgrade (§4.7) |
 | 429 | `rate_limited` | with `Retry-After` header (seconds) |
 | 429 | `community_inbox_full` | a recipient's community inbox, or one sender's share of it, is full ([COMMUNITIES.md](COMMUNITIES.md)); with `Retry-After` |
 | 500 | `internal` | — |
 | 503 | `internal` | the relay cannot store anything right now (§4.6, §4.9); with `Retry-After` |
+
+### 2.2 Client generation
+
+Every request and the WebSocket upgrade (§4.7) carry the header
+
+```
+X-Us2us-Generation: 2
+```
+
+a decimal **client generation**: one integer shared by every up-to-date app
+on both platforms. It is a constant in the apps' code (iOS
+`RelayClient.clientGeneration` in Us2usKit, Android
+`RelayClient.CLIENT_GENERATION` in core), the same on iOS and Android, and
+is raised — on both platforms together — only when the relay is to stop
+serving the apps released before it (a protocol change that old apps would
+get wrong, such as the move to post-quantum keys). An ordinary release does
+not change it. The apps send no app version and no platform: the
+`User-Agent` stays the constant `us2us` and `Accept-Language` the constant
+`en`, so a generation splits users only into "updated" and "not yet
+updated", never by version (§4.6 "Unlinkability"); requests that hide the
+sender carry it as well, since every up-to-date app sends the same value.
+
+A request without the header counts as generation 1 (apps up to Messenger
+1.2.0), and so does a value that is not a plain decimal number. While the
+relay setting `MIN_CLIENT_GENERATION` is set, a request or upgrade of a
+lower generation is answered `426 app_update_required` (§2.1) before
+anything else is looked at: no token check, no database access, nothing
+changed. `GET /v1/health` is never refused, and neither is the website.
+Unset (the default), every generation is served.
+
+An app that gets `426 app_update_required` (or a WebSocket upgrade refused
+with `426`) stops connecting, shows only "Update required" with a link to
+its store page, and loses nothing: a refused message stays queued as it was
+(never marked failed, never dropped) and is sent by the updated app. After
+the first refusal its outbox sends nothing more until a connection reaches
+its backlog again (`queue_empty`), which only an app the relay serves gets.
+Retrying does not help; an update of the app does.
 
 ## 3. Usernames
 
@@ -887,7 +925,9 @@ challenges (`GET /v1/pow?purpose=message`) and media download and delete
 keep-alive or HTTP/2 multiplexing) or a resumable TLS session (session ID,
 session ticket, 0-RTT) with authenticated requests (those with
 `X-Auth-Token`, including the WebSocket). Otherwise the relay could link
-the request to the sender's account.
+the request to the sender's account. The headers every app sends on both
+kinds of request are the same for all up-to-date apps (`User-Agent: us2us`,
+`Accept-Language: en`, `X-Us2us-Generation`, §2.2), so they link nothing.
 
 **Fetch** — `GET /v1/messages?limit=100` (auth, limit ≤ 500) →
 
@@ -928,7 +968,9 @@ de-duplicate by `id`. Clients MAY acknowledge ephemeral frames; the relay
 ignores those acks. One connection per account: a new connection closes the
 previous one with close code `4001` ("replaced"). An invalid token closes
 the upgrade with HTTP 401 (or close code `4401` if the platform cannot
-reject the upgrade). Unknown C→S frame types are ignored.
+reject the upgrade). An app below the relay's minimum client generation
+(§2.2) gets HTTP 426 on the upgrade, before its token is checked. Unknown
+C→S frame types are ignored.
 
 **Keep-alive.** Clients MUST send `{"type":"ping"}` at least every 30 s
 while connected. The relay MAY close a socket that sent no application

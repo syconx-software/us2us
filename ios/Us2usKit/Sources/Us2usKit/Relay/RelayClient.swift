@@ -45,8 +45,20 @@ public enum PowPurpose: Sendable, Equatable {
 /// * Nothing else that identifies the account is shared either: the
 ///   anonymous configuration has no cookie storage, URL cache or credential
 ///   storage, whatever the configuration passed in holds.
+///
+/// Every request, anonymous ones and the WebSocket upgrade included, carries
+/// the client generation (``clientGeneration``, §2.2): the same value from
+/// every up-to-date app, so it links nothing.
 public final class RelayClient: Sendable {
     public static let productionURL = URL(string: "https://relay.us2us.app")!
+    /// The client generation sent with every request (PROTOCOL.md §2.2). A
+    /// protocol constant shared with Android (`RelayClient.CLIENT_GENERATION`),
+    /// not the app's version: it is raised on both platforms together, and
+    /// only when the relay is meant to stop serving the apps released before
+    /// it (`426 app_update_required`). An ordinary release does not change it.
+    public static let clientGeneration = 2
+    /// The header that carries ``clientGeneration``.
+    public static let clientGenerationHeader = "X-Us2us-Generation"
     /// Maximum ids per acknowledgement request (§4.6).
     static let maxAckBatch = 500
     /// Limits of `POST /v1/messages/ephemeral` (§4.6).
@@ -64,6 +76,7 @@ public final class RelayClient: Sendable {
     private let anonymousSession: URLSession
     private let credentialsBox: Locked<RelayCredentials?>
     private let suspensionObserver = Locked<(@Sendable () -> Void)?>(nil)
+    private let updateRequiredObserver = Locked<(@Sendable () -> Void)?>(nil)
 
     /// - Parameter configuration: base configuration for both sessions; the
     ///   default is ephemeral (no cookies, no cache, no credential storage).
@@ -126,6 +139,14 @@ public final class RelayClient: Sendable {
     /// ``RelayError/accountSuspended``: one place to stop every retry.
     public func observeSuspension(_ observer: (@Sendable () -> Void)?) {
         suspensionObserver.withLock { $0 = observer }
+    }
+
+    /// Called (on any thread) whenever a request or the WebSocket upgrade is
+    /// answered `426` (§2.2), before the call throws
+    /// ``RelayError/appUpdateRequired``: the relay no longer serves this
+    /// app, and only an update helps.
+    public func observeUpdateRequired(_ observer: (@Sendable () -> Void)?) {
+        updateRequiredObserver.withLock { $0 = observer }
     }
 
     // MARK: Additive communities transport (docs/COMMUNITIES.md)
@@ -368,12 +389,20 @@ public final class RelayClient: Sendable {
     ///   at most 30 (§4.7), and the default leaves room for scheduling delays.
     public func connect(keepAliveInterval: TimeInterval = 25) throws -> RelayConnection {
         let keepAliveInterval = min(keepAliveInterval, Self.maxKeepAliveInterval)
+        let observer = updateRequiredObserver
+        return RelayConnection(
+            task: authenticatedSession.webSocketTask(with: try webSocketRequest()), keepAliveInterval: keepAliveInterval,
+            onUpdateRequired: { observer.withLock { $0 }?() })
+    }
+
+    /// The upgrade request of ``connect(keepAliveInterval:)``: `ws(s)://…/v1/ws`
+    /// with the token and the client generation in headers.
+    func webSocketRequest() throws -> URLRequest {
         var request = try request("GET", "ws", auth: true)
         var components = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)!
         components.scheme = components.scheme == "http" ? "ws" : "wss"
         request.url = components.url
-        return RelayConnection(
-            task: authenticatedSession.webSocketTask(with: request), keepAliveInterval: keepAliveInterval)
+        return request
     }
 
     // MARK: §4.9 Media
@@ -408,7 +437,7 @@ public final class RelayClient: Sendable {
                 body.append(byte)
                 if body.count == Self.maxErrorBodyBytes { break }
             }
-            throw Self.error(status: http.statusCode, response: http, body: body)
+            throw noted(Self.error(status: http.statusCode, response: http, body: body))
         }
         if http.expectedContentLength >= 0, UInt64(http.expectedContentLength) > maxBytes {
             bytes.task.cancel()
@@ -526,7 +555,7 @@ public final class RelayClient: Sendable {
             }
             bytes.task.cancel()
             guard !(200..<300).contains(http.statusCode) else { throw RelayError.invalidResponse }
-            throw Self.error(status: http.statusCode, response: http, body: body)
+            throw noted(Self.error(status: http.statusCode, response: http, body: body))
         }
     }
 
@@ -565,6 +594,7 @@ public final class RelayClient: Sendable {
         var request = URLRequest(url: components.url!)
         request.httpMethod = method
         request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue(String(Self.clientGeneration), forHTTPHeaderField: Self.clientGenerationHeader)
         if auth {
             guard let authToken = token ?? credentials?.authToken else { throw RelayError.notAuthenticated }
             request.setValue(authToken.base64URLEncodedString(), forHTTPHeaderField: "X-Auth-Token")
@@ -622,9 +652,15 @@ public final class RelayClient: Sendable {
         guard (200..<300).contains(http.statusCode) else {
             let error = Self.error(status: http.statusCode, response: http, body: data)
             if error.isAccountSuspended { suspensionObserver.withLock { $0 }?() }
-            throw error
+            throw noted(error)
         }
         return data
+    }
+
+    /// Tells the observer of ``observeUpdateRequired(_:)`` about a `426`, then returns the error.
+    private func noted(_ error: RelayError) -> RelayError {
+        if error.isAppUpdateRequired { updateRequiredObserver.withLock { $0 }?() }
+        return error
     }
 
     static func error(status: Int, response: HTTPURLResponse, body: Data) -> RelayError {

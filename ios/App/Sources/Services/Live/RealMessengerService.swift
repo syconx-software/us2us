@@ -446,7 +446,11 @@ final class RealMessengerService: MessengerService {
 
     // MARK: Line & chats
 
-    var connection: ConnectionState { LiveMapping.connection(.init(runtime.connection)) }
+    /// “Update required” (PROTOCOL §2.2) in every state, also before an
+    /// account exists or while locked; otherwise the runtime's line.
+    var connection: ConnectionState {
+        runtime.updateRequired ? .updateRequired : LiveMapping.connection(.init(runtime.connection))
+    }
 
     var chats: [ChatSummary] {
         let source = runtime.chats

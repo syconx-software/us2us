@@ -394,6 +394,7 @@ fun ConnectionStatusLine(state: ConnectionState, modifier: Modifier = Modifier) 
                 ConnectionState.Connecting -> R.string.common_chats_line_connecting
                 ConnectionState.Closed -> R.string.common_chats_line_closed
                 ConnectionState.Revoked -> R.string.common_chats_line_revoked
+                ConnectionState.UpdateRequired -> R.string.common_chats_line_update
             },
         )
         // One line as drawn; with a large system font it wraps rather than cutting “yeniden deneniyor”.

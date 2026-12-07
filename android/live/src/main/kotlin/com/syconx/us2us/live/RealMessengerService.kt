@@ -529,6 +529,11 @@ class RealMessengerService(
 
     override suspend fun checkRestoreAccess(): RestoreAccessCheck = LiveOutcomes.restoreAccess(runtime.checkPendingTokenRotation())
 
+    // MARK: Client generation (PROTOCOL §2.2)
+
+    /** Raised by any relay request of the process, registration and restore included, before a session exists. */
+    override val updateRequired: StateFlow<Boolean> get() = runtime.updateRequired
+
     // MARK: Line & chats
 
     override val connection: StateFlow<ConnectionState> = runtime.connection.mapState { LiveMapping.connection(LiveConnection.of(it)) }

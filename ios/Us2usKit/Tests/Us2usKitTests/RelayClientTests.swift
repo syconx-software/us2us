@@ -354,4 +354,81 @@ struct RelayClientTests {
                 == .network(.networkConnectionLost))
         #expect(!RelayError.server(status: 401, code: .unauthorized, message: nil).isAccountSuspended)
     }
+
+    @Test("every request carries the client generation, the WebSocket upgrade too (§2.2)")
+    func clientGenerationHeader() async throws {
+        let server = Server { _ in Server.json(200, #"{"ok":true,"version":"1"}"#) }
+        _ = try? await server.client.health()
+        _ = try? await server.client.keyStatus()
+        _ = try? await server.client.sendMessage(Data([1]), to: AccountId(uuid: UUID()), authorization: .accessKey(.id(1)))
+        #expect(server.requests.count == 3)
+        for request in server.requests {
+            #expect(request.header("X-Us2us-Generation") == "2", "\(request.path)")
+        }
+        let upgrade = try server.client.webSocketRequest()
+        #expect(upgrade.value(forHTTPHeaderField: "X-Us2us-Generation") == String(RelayClient.clientGeneration))
+        #expect(upgrade.value(forHTTPHeaderField: "X-Auth-Token") == Server.credentials.authToken.base64URLEncodedString())
+        #expect(upgrade.url?.path == "/v1/ws")
+        #expect(RelayClient.clientGeneration == 2)
+    }
+
+    @Test("426 is app_update_required and reaches the update observer, for anonymous calls too (§2.1, §2.2)")
+    func appUpdateRequired() async throws {
+        let server = Server { _ in
+            Server.json(426, #"{"error":{"code":"app_update_required","message":"This version is no longer supported."}}"#)
+        }
+        let calls = Locked(0)
+        let suspensions = Locked(0)
+        server.client.observeUpdateRequired { calls.withLock { $0 += 1 } }
+        server.client.observeSuspension { suspensions.withLock { $0 += 1 } }
+        do {
+            _ = try await server.client.keyStatus()
+            Issue.record("a refused request succeeded")
+        } catch let error as RelayError {
+            #expect(error.isAppUpdateRequired)
+            #expect(error.code == .appUpdateRequired)
+            #expect(!error.isAccountSuspended)
+        }
+        await #expect(throws: RelayError.self) { _ = try await server.client.powChallenge(for: .register) }
+        await #expect(throws: RelayError.self) {
+            try await server.client.downloadMedia(
+                id: Data(repeating: 1, count: 16), to: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
+        }
+        #expect(calls.withLock { $0 } == 3)
+        #expect(suspensions.withLock { $0 } == 0)
+        #expect(RelayError.appUpdateRequired.isAppUpdateRequired)
+        #expect(RelayError.appUpdateRequired.errorDescription?.isEmpty == false)
+        // A body a proxy replaced still counts: the status decides.
+        #expect(RelayError.server(status: 426, code: nil, message: nil).isAppUpdateRequired)
+    }
+
+    @Test("other refusals are not an update requirement and do not reach its observer")
+    func otherRefusalsAreNotUpdateRequired() async throws {
+        let calls = Locked(0)
+        for (status, body) in [
+            (400, #"{"error":{"code":"bad_request","message":"no"}}"#),
+            (403, #"{"error":{"code":"account_suspended","message":"no"}}"#),
+            (429, #"{"error":{"code":"rate_limited","message":"no"}}"#),
+        ] {
+            let server = Server { _ in Server.json(status, body) }
+            server.client.observeUpdateRequired { calls.withLock { $0 += 1 } }
+            do {
+                _ = try await server.client.keyStatus()
+                Issue.record("a refused request succeeded")
+            } catch let error as RelayError {
+                #expect(!error.isAppUpdateRequired)
+            }
+        }
+        #expect(calls.withLock { $0 } == 0)
+    }
+
+    @Test("a WebSocket upgrade refused with 426 means update required (§2.2, §4.7)")
+    func webSocketUpdateRequired() {
+        let lost = URLError(.networkConnectionLost)
+        let invalid = URLSessionWebSocketTask.CloseCode.invalid.rawValue
+        let failure = RelayConnection.closeError(upgradeStatus: 426, closeCode: invalid, underlying: lost)
+        #expect(failure == .appUpdateRequired)
+        #expect(failure.isAppUpdateRequired)
+        #expect(!RelayConnection.closeError(upgradeStatus: 403, closeCode: invalid, underlying: lost).isAppUpdateRequired)
+    }
 }

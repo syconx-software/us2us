@@ -99,6 +99,25 @@ struct NetworkPolicyTests {
         #expect(configuration.httpShouldSetCookies == false)
         #expect(configuration.tlsMinimumSupportedProtocolVersion == .TLSv12)
         #expect(configuration.multipathServiceType == .none)
+        #expect(headers.map { Set($0.keys) } == Set(["User-Agent", "Accept-Language"]))
+    }
+
+    /// The one thing a request says about the app (PROTOCOL §2.2): the
+    /// generation every up-to-date app shares — no version, no platform.
+    @Test func theClientGenerationIsACoarseConstant() {
+        #expect(RelayClient.clientGenerationHeader == "X-Us2us-Generation")
+        #expect(RelayClient.clientGeneration == 2)
+    }
+
+    @Test func aRefusedGenerationIsRaisedOnce() {
+        let updates = UpdateRequirement()
+        let calls = LockedState(0)
+        updates.observe { calls.withLock { $0 += 1 } }
+        #expect(!updates.isRequired)
+        updates.raise()
+        updates.raise()
+        #expect(updates.isRequired)
+        #expect(calls.withLock { $0 } == 1)
     }
 }
 

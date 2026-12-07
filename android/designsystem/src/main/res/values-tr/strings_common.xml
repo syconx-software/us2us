@@ -93,6 +93,8 @@
     <string name="common_chats_line_open">Hat açık · mesajlar geliyor</string>
     <!-- chats.line.revoked -->
     <string name="common_chats_line_revoked">Hat kapandı · oturum sona erdi</string>
+    <!-- chats.line.update -->
+    <string name="common_chats_line_update">Hat kapalı · güncelleme gerekli</string>
     <!-- chats.preview.disappearing -->
     <string name="common_chats_preview_disappearing">Süreli mesaj</string>
     <!-- chats.preview.failed -->
@@ -304,6 +306,12 @@
     <string name="common_system_screenshot">%s ekran görüntüsü aldı</string>
     <!-- time.yesterday -->
     <string name="common_time_yesterday">Dün</string>
+    <!-- update.action -->
+    <string name="common_update_action">Uygulamayı güncelle</string>
+    <!-- update.message -->
+    <string name="common_update_message">Bu sürüm artık desteklenmiyor. Devam etmek için uygulamayı güncelle; bu telefondaki hiçbir şey silinmez.</string>
+    <!-- update.title -->
+    <string name="common_update_title">Güncelleme gerekli</string>
     <!-- viewOnce.expired -->
     <string name="common_viewonce_expired">Süresi doldu</string>
     <!-- viewOnce.opened -->

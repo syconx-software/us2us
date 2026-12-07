@@ -411,6 +411,7 @@ class LiveMappingTest {
         assertEquals(ConnectionState.Connecting, LiveMapping.connection(LiveConnection.Retrying))
         assertEquals(ConnectionState.Closed, LiveMapping.connection(LiveConnection.WaitingForNetwork))
         assertEquals("a signed-out phone is never “retrying”", ConnectionState.Revoked, LiveMapping.connection(LiveConnection.Revoked))
+        assertEquals("nor one the relay no longer serves (§2.2)", ConnectionState.UpdateRequired, LiveMapping.connection(LiveConnection.UpdateRequired))
     }
 
     @Test

@@ -121,6 +121,7 @@ internal object StringIndex {
         "chats.line.connecting" -> StringRef.Text(R.string.common_chats_line_connecting)
         "chats.line.open" -> StringRef.Text(R.string.common_chats_line_open)
         "chats.line.revoked" -> StringRef.Text(R.string.common_chats_line_revoked)
+        "chats.line.update" -> StringRef.Text(R.string.common_chats_line_update)
         "chats.preview.disappearing" -> StringRef.Text(R.string.common_chats_preview_disappearing)
         "chats.preview.failed" -> StringRef.Text(R.string.common_chats_preview_failed)
         "chats.preview.liveLocationEnded" -> StringRef.Text(R.string.common_chats_preview_livelocationended)
@@ -222,6 +223,9 @@ internal object StringIndex {
         "system.safetyNumber.verified" -> StringRef.Text(R.string.common_system_safetynumber_verified)
         "system.screenshot" -> StringRef.Text(R.string.common_system_screenshot)
         "time.yesterday" -> StringRef.Text(R.string.common_time_yesterday)
+        "update.action" -> StringRef.Text(R.string.common_update_action)
+        "update.message" -> StringRef.Text(R.string.common_update_message)
+        "update.title" -> StringRef.Text(R.string.common_update_title)
         "viewOnce.expired" -> StringRef.Text(R.string.common_viewonce_expired)
         "viewOnce.opened" -> StringRef.Text(R.string.common_viewonce_opened)
         "viewOnce.tapToOpen" -> StringRef.Text(R.string.common_viewonce_taptoopen)
@@ -273,6 +277,7 @@ internal object StringIndex {
         StringEntry("chats.line.connecting", StringRef.Text(R.string.common_chats_line_connecting), ""),
         StringEntry("chats.line.open", StringRef.Text(R.string.common_chats_line_open), ""),
         StringEntry("chats.line.revoked", StringRef.Text(R.string.common_chats_line_revoked), ""),
+        StringEntry("chats.line.update", StringRef.Text(R.string.common_chats_line_update), ""),
         StringEntry("chats.preview.disappearing", StringRef.Text(R.string.common_chats_preview_disappearing), ""),
         StringEntry("chats.preview.failed", StringRef.Text(R.string.common_chats_preview_failed), ""),
         StringEntry("chats.preview.liveLocationEnded", StringRef.Text(R.string.common_chats_preview_livelocationended), ""),
@@ -374,6 +379,9 @@ internal object StringIndex {
         StringEntry("system.safetyNumber.verified", StringRef.Text(R.string.common_system_safetynumber_verified), ""),
         StringEntry("system.screenshot %@", StringRef.Text(R.string.common_system_screenshot), "s"),
         StringEntry("time.yesterday", StringRef.Text(R.string.common_time_yesterday), ""),
+        StringEntry("update.action", StringRef.Text(R.string.common_update_action), ""),
+        StringEntry("update.message", StringRef.Text(R.string.common_update_message), ""),
+        StringEntry("update.title", StringRef.Text(R.string.common_update_title), ""),
         StringEntry("viewOnce.expired", StringRef.Text(R.string.common_viewonce_expired), ""),
         StringEntry("viewOnce.opened", StringRef.Text(R.string.common_viewonce_opened), ""),
         StringEntry("viewOnce.tapToOpen", StringRef.Text(R.string.common_viewonce_taptoopen), ""),
@@ -1958,6 +1966,7 @@ internal object StringIndex {
         "error.messenger.invalid_content" -> StringRef.Text(R.string.kit_error_messenger_invalid_content)
         "error.relay.access_denied" -> StringRef.Text(R.string.kit_error_relay_access_denied)
         "error.relay.account_suspended" -> StringRef.Text(R.string.kit_error_relay_account_suspended)
+        "error.relay.app_update_required" -> StringRef.Text(R.string.kit_error_relay_app_update_required)
         "error.relay.bad_request" -> StringRef.Text(R.string.kit_error_relay_bad_request)
         "error.relay.connection_replaced" -> StringRef.Text(R.string.kit_error_relay_connection_replaced)
         "error.relay.network" -> StringRef.Text(R.string.kit_error_relay_network)
@@ -2023,6 +2032,7 @@ internal object StringIndex {
         StringEntry("error.messenger.invalid_content", StringRef.Text(R.string.kit_error_messenger_invalid_content), ""),
         StringEntry("error.relay.access_denied", StringRef.Text(R.string.kit_error_relay_access_denied), ""),
         StringEntry("error.relay.account_suspended", StringRef.Text(R.string.kit_error_relay_account_suspended), ""),
+        StringEntry("error.relay.app_update_required", StringRef.Text(R.string.kit_error_relay_app_update_required), ""),
         StringEntry("error.relay.bad_request", StringRef.Text(R.string.kit_error_relay_bad_request), ""),
         StringEntry("error.relay.connection_replaced", StringRef.Text(R.string.kit_error_relay_connection_replaced), ""),
         StringEntry("error.relay.network", StringRef.Text(R.string.kit_error_relay_network), ""),

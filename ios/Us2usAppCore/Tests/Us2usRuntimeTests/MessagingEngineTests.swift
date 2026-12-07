@@ -337,6 +337,31 @@ struct OutboxTests {
         await fixture.engine.stop()
     }
 
+    @Test("426 app_update_required keeps the message queued, neither failed nor dropped (PROTOCOL §2.2)")
+    func refusedGenerationKeepsTheMessage() async throws {
+        let fixture = try EngineFixture()
+        let peer = try fixture.acceptedContact()
+        await fixture.start()
+        fixture.backend.failNextSend(to: peer, with: RelayError.appUpdateRequired)
+        try await fixture.engine.send(.text("güncelleyince"), to: peer)
+        try await eventually("refused") { fixture.backend.state.withLock { $0.sendFailures.isEmpty } }
+        await settle()
+        // Not tried again, neither on a timer nor on the next wake-up (the
+        // next attempt would get through here).
+        fixture.clock.advance(by: 60)
+        try await fixture.engine.send(.text("ve bu"), to: peer)
+        await settle()
+        #expect(fixture.backend.sent(to: peer).isEmpty)
+        #expect(try await fixture.messages(peer).map(\.status) == [.sending, .sending])
+        let entries = try fixture.outbox()
+        #expect(entries.count == 2)
+        #expect(entries.allSatisfy { $0.state == .ready && $0.attempts == 0 && $0.lastError == nil })
+        // A connection that reaches its backlog (the updated app) sends both as they were.
+        await fixture.engine.connectionReachedQueueEmpty()
+        try await eventually("sent") { fixture.backend.sent(to: peer).count == 2 }
+        await fixture.engine.stop()
+    }
+
     @Test func aRotatedAccessKeyFallsBackToProofOfWork() async throws {
         let fixture = try EngineFixture()
         let peer = try fixture.acceptedContact()

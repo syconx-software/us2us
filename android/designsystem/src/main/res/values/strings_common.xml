@@ -93,6 +93,8 @@
     <string name="common_chats_line_open">Line open · messages arriving</string>
     <!-- chats.line.revoked — 4.1 connection line when the server refused this phone’s token (restored on another phone, or the account deleted); nothing is retried. -->
     <string name="common_chats_line_revoked">Line closed · signed out</string>
+    <!-- chats.line.update — 4.1 connection line when the relay no longer serves this version of the app (PROTOCOL §2.2); nothing is retried until the app is updated. -->
+    <string name="common_chats_line_update">Line closed · update required</string>
     <!-- chats.preview.disappearing -->
     <string name="common_chats_preview_disappearing">Disappearing message</string>
     <!-- chats.preview.failed -->
@@ -304,6 +306,12 @@
     <string name="common_system_screenshot">%s took a screenshot</string>
     <!-- time.yesterday -->
     <string name="common_time_yesterday">Yesterday</string>
+    <!-- update.action — The one button of the “Update required” screen: opens the app's page in the App Store (iOS) or Google Play (Android). -->
+    <string name="common_update_action">Update the app</string>
+    <!-- update.message — Body of the “Update required” screen, shown over everything when the relay answers 426 app_update_required (PROTOCOL §2.2). Messages waiting to be sent stay queued. -->
+    <string name="common_update_message">This version is no longer supported. Update the app to continue; nothing on this phone is deleted.</string>
+    <!-- update.title — Title of the full-screen notice shown when the relay no longer serves this version of the app (PROTOCOL §2.2). -->
+    <string name="common_update_title">Update required</string>
     <!-- viewOnce.expired -->
     <string name="common_viewonce_expired">Expired</string>
     <!-- viewOnce.opened -->

@@ -1,11 +1,15 @@
 package com.syconx.us2us.app
 
 import android.content.Context
+import android.content.Intent
 import android.view.HapticFeedbackConstants
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -28,6 +32,8 @@ import com.syconx.us2us.ui.env.U2SafeArea
 import com.syconx.us2us.ui.env.u2BottomPadding
 import kotlin.time.Duration
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -37,6 +43,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -66,18 +73,41 @@ class RootViewTest {
         override fun harnessPlan(configuration: LaunchConfig, messenger: MessengerService): HarnessPlan? = null
     }
 
-    private fun show(start: StartScreen, path: List<AppRoute> = emptyList(), acceptedTerms: String? = com.syconx.us2us.ui.env.TermsOfUse.VERSION): AppModel {
+    /** What the relay said about this version (PROTOCOL §2.2), as the service reports it; raised by the test. */
+    private val updateRequired = MutableStateFlow(false)
+
+    /** The design's data, with [updateRequired] in place of the fixtures' own answer. */
+    private val gated = object : AppServices by Services {
+        override fun fixtures(configuration: LaunchConfig, clock: DesignClock, english: Boolean, scope: CoroutineScope): MessengerService =
+            object : MessengerService by Services.fixtures(configuration, clock, english, scope) {
+                override val updateRequired: StateFlow<Boolean> get() = this@RootViewTest.updateRequired
+            }
+    }
+
+    private var back: OnBackPressedDispatcher? = null
+
+    private fun show(
+        start: StartScreen,
+        path: List<AppRoute> = emptyList(),
+        acceptedTerms: String? = com.syconx.us2us.ui.env.TermsOfUse.VERSION,
+        services: AppServices = Services,
+    ): AppModel {
         val prefs = AppPreferences(context.getSharedPreferences("root", Context.MODE_PRIVATE), appliesLanguage = false)
         prefs.acceptedTermsVersion = acceptedTerms
         val config = LaunchConfig(start = start, usesFixtures = true, frozenClock = true, designInsets = true)
-        val model = AppModel(config, prefs, Services)
+        val model = AppModel(config, prefs, services)
         this.model = model
         if (path.isNotEmpty()) model.router.setPath(path)
         compose.mainClock.autoAdvance = false
-        compose.setContent { AppRoot(model) }
+        compose.setContent {
+            back = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+            AppRoot(model)
+        }
         advance(100)
         return model
     }
+
+    private fun shows(tag: String) = compose.onAllNodes(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
 
     @After
     fun tearDown() {
@@ -107,6 +137,54 @@ class RootViewTest {
         assertEquals(com.syconx.us2us.ui.env.TermsOfUse.VERSION, model.preferences.acceptedTermsVersion)
         compose.onAllNodes(androidx.compose.ui.test.hasTestTag(com.syconx.us2us.ui.common.TermsTags.REQUIRED), useUnmergedTree = true)
             .fetchSemanticsNodes().let { assertTrue("and gone once accepted", it.isEmpty()) }
+    }
+
+    /** §2.2 during onboarding: the same screen, back does not leave it, and its button opens the store page. */
+    @Test
+    fun updateRequiredCoversOnboardingAndLeadsToTheStore() {
+        show(StartScreen.Welcome, services = gated)
+        advance(1_000)
+        assertFalse(shows(UpdateRequiredTags.SCREEN))
+        act { updateRequired.value = true }
+        advance(1_000)
+        assertTrue("over onboarding", shows(UpdateRequiredTags.SCREEN))
+        compose.onNodeWithTag(RootTags.ONBOARDING).assertExists()
+
+        act { back!!.onBackPressed() }
+        advance(1_000)
+        assertTrue("back does not leave it", shows(UpdateRequiredTags.SCREEN))
+
+        compose.onNode(hasTestTag(UpdateRequiredTags.ACTION), useUnmergedTree = true).performClick()
+        advance(100)
+        val opened = shadowOf(ApplicationProvider.getApplicationContext<android.app.Application>()).nextStartedActivity
+        assertEquals(Intent.ACTION_VIEW, opened?.action)
+        assertEquals(PLAY_STORE_URL, opened?.dataString)
+        assertTrue("still there after the store opened", shows(UpdateRequiredTags.SCREEN))
+    }
+
+    /** §2.2 with the account open: the screen covers the stack, and back changes nothing under it. */
+    @Test
+    fun updateRequiredCoversTheOpenAccountAndBackChangesNothing() {
+        val model = show(StartScreen.Chats, path = listOf(AppRoute.Settings), services = gated)
+        advance(1_000)
+        assertFalse(shows(UpdateRequiredTags.SCREEN))
+        act { updateRequired.value = true }
+        advance(1_000)
+        assertTrue(shows(UpdateRequiredTags.SCREEN))
+        compose.onNodeWithTag(RootTags.MAIN_STACK).assertExists()
+
+        act { back!!.onBackPressed() }
+        advance(1_000)
+        assertEquals(listOf<AppRoute>(AppRoute.Settings), model.router.path)
+        assertTrue(shows(UpdateRequiredTags.SCREEN))
+
+        // The control: without the screen the same back leaves Settings.
+        act { updateRequired.value = false }
+        advance(1_000)
+        assertFalse(shows(UpdateRequiredTags.SCREEN))
+        act { back!!.onBackPressed() }
+        advance(1_000)
+        assertTrue(model.router.isAtRoot)
     }
 
     @Test

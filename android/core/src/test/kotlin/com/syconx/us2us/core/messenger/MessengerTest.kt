@@ -55,7 +55,8 @@ import kotlin.time.Duration.Companion.seconds
 
 /** The facade end to end against [FakeRelay]. The shared scenario comes from [ConversationScenario]. */
 class MessengerTest : ConversationScenario() {
-    private val relay = FakeRelay().start()
+    // Serves only this app's client generation (PROTOCOL.md §2.2): every request of the scenarios must carry it.
+    private val relay = FakeRelay().apply { minimumClientGeneration = RelayClient.CLIENT_GENERATION }.start()
     override val relayUrl: String get() = relay.url
 
     @AfterEach
@@ -732,6 +733,25 @@ class MessengerTest : ConversationScenario() {
             assertEquals(lookups, relay.directoryLookups, "the search already gave the new owner")
             listOf(bob, newAlice).forEach { it.job.cancelAndJoin() }
         }
+    }
+
+    @Test
+    fun `a relay that stops serving this generation refuses with 426 and the receive loop gives up`() = runBlocking {
+        val messenger = Messenger.register(Username("ece_gen"), RelayClient(relayUrl), InMemoryProtocolStorage(), InMemoryContactStore(), TestClient.testConfig)
+        relay.minimumClientGeneration = RelayClient.CLIENT_GENERATION + 1
+
+        val rejected = assertThrows<ConnectionRejectedException> { runBlocking { withTimeout(30.seconds) { messenger.runReceiveLoop { } } } }
+        assertEquals(426, rejected.httpStatus)
+        assertNull(rejected.code)
+        val refused = assertThrows<RelayException> { runBlocking { messenger.maintainPreKeys() } }
+        assertEquals(RelayErrorCode.APP_UPDATE_REQUIRED, refused.code)
+        assertTrue(refused.isUpdateRequired)
+        // Registration (its proof-of-work challenge) is refused the same way.
+        val registration = assertThrows<RelayException> {
+            runBlocking { Messenger.register(Username("ece_gen2"), RelayClient(relayUrl), InMemoryProtocolStorage(), InMemoryContactStore(), TestClient.testConfig) }
+        }
+        assertTrue(registration.isUpdateRequired)
+        assertTrue(RelayClient(relayUrl).health().ok, "health is never refused")
     }
 }
 

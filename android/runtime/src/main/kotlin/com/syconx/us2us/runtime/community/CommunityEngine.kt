@@ -796,7 +796,9 @@ class CommunityEngine(
             throw e
         } catch (e: RelayException) {
             // Refused for good (a bad token): nothing more can be done; the relay's TTL removes it.
-            if (e.httpStatus in 400..499 && e.httpStatus != 429) repository.forgetToken(id, messageId)
+            // A relay that no longer serves this app (`426`, PROTOCOL.md §2.2) refused the app, not the
+            // token: it is kept for the updated app.
+            if (!e.isUpdateRequired && e.httpStatus in 400..499 && e.httpStatus != 429) repository.forgetToken(id, messageId)
         } catch (_: IOException) {
         }
     }
@@ -854,7 +856,8 @@ class CommunityEngine(
      * One pass over the outbox. A full recipient inbox (`429`) only defers that recipient, until its
      * `Retry-After`; a recipient no longer in the community (`404`) is skipped and the roster
      * fetched again; any other refusal of one recipient (`4xx`, an envelope too large) fails that
-     * recipient alone. Only a changed roster (another revision, `409`) stops the whole message.
+     * recipient alone, except `426` (this app is no longer served, PROTOCOL.md §2.2), which keeps
+     * everything queued. Only a changed roster (another revision, `409`) stops the whole message.
      * Receipts and deletes carry their content: under a newer roster they are encrypted again for
      * a recipient that is still a member, and dropped otherwise.
      */
@@ -903,6 +906,9 @@ class CommunityEngine(
                 if (event != null) repository.drop(delivery) else repository.failed(delivery)
             } catch (e: RelayException) {
                 when {
+                    // The relay no longer serves this app (PROTOCOL.md §2.2): nothing about this delivery
+                    // was refused. It stays queued for the updated app and the pass ends, as on a `5xx`.
+                    e.isUpdateRequired -> throw e
                     e.httpStatus == HTTP_CONFLICT && event != null -> {
                         // Refreshed and encrypted again on the next pass.
                         stopped += delivery.communityId to delivery.messageId

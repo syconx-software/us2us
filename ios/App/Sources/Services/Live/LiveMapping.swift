@@ -552,7 +552,7 @@ enum LiveMapping {
     // MARK: Connection
 
     enum LiveConnection: Equatable, Sendable {
-        case offline, connecting, syncing, open, waitingForNetwork, retrying, revoked, suspended
+        case offline, connecting, syncing, open, waitingForNetwork, retrying, revoked, suspended, updateRequired
     }
 
     static func connection(_ status: LiveConnection) -> ConnectionState {
@@ -562,6 +562,7 @@ enum LiveMapping {
         case .offline, .waitingForNetwork: .closed
         case .revoked: .revoked
         case .suspended: .suspended
+        case .updateRequired: .updateRequired
         }
     }
 }

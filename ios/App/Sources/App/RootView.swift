@@ -14,9 +14,10 @@ struct RootView: View {
             case .locked:
                 // Nothing is built until the first unlock (the vault is closed).
                 Color.u2.bg.ignoresSafeArea()
-            case .unlocked where model.showsAccountSuspended:
-                // Suspended (PROTOCOL §4.3): nothing of the app is built under
-                // the notice, so nothing of it can be reached; the next unlock
+            case .unlocked where model.showsAccountSuspended || model.showsUpdateRequired:
+                // Suspended (PROTOCOL §4.3) or no longer served (§2.2):
+                // nothing of the app is built under the notice, so nothing of
+                // it can be reached; the next unlock (or the updated app)
                 // starts it again.
                 Color.u2.bg.ignoresSafeArea()
             case .unlocked:
@@ -48,13 +49,24 @@ struct RootView: View {
                     .transition(.u2Fade)
                     .zIndex(2)
             }
+            // The relay no longer serves this version of the app (PROTOCOL
+            // §2.2): the notice covers everything, onboarding included, for
+            // the rest of the process; its one action opens the App Store.
+            if model.showsUpdateRequired {
+                UpdateRequiredView()
+                    .environment(\.u2IsLayerVisible, model.overlay == .none)
+                    .transition(.u2Fade)
+                    .zIndex(3)
+            }
         }
         .u2Animation(U2Motion.screen, value: model.showsAccountSuspended)
+        .u2Animation(U2Motion.screen, value: model.showsUpdateRequired)
         // An account here, but the current Terms of Use never accepted on this
         // phone (an older build, a restore begun on the lock): they cover the
         // app, cannot be pulled down, and go once accepted.
         .u2Sheet(
-            isPresented: Binding(get: { model.requiresTermsAcceptance }, set: { _ in }), isDismissible: false
+            isPresented: Binding(get: { model.requiresTermsAcceptance && !model.showsUpdateRequired }, set: { _ in }),
+            isDismissible: false
         ) {
             TermsSheet(mode: .required, onAgree: model.preferences.acceptTerms)
                 .environment(\.locale, model.locale)

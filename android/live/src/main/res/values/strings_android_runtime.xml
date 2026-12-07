@@ -21,5 +21,7 @@
     <string name="runtime_line_waiting_for_network">No internet · waiting</string>
     <!-- A revoked token: the account was deleted, or restored on another phone. -->
     <string name="runtime_line_revoked">This phone\'s line was closed: the account was deleted or is used on another phone</string>
+    <!-- The relay no longer serves this version of the app (PROTOCOL §2.2); the line is not reopened until it is updated. -->
+    <string name="runtime_line_update_required">Update required</string>
     <string name="runtime_line_locked">Locked</string>
 </resources>

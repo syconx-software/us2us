@@ -28,6 +28,9 @@ public struct RelayErrorCode: RawRepresentable, Hashable, Sendable, CustomString
     /// The operator suspended the account for breaking the terms of use
     /// (403, §4.3 "Suspension"); retrying does not help.
     public static let accountSuspended = RelayErrorCode(rawValue: "account_suspended")
+    /// The app's client generation is below the relay's minimum (426,
+    /// §2.2): only an update of the app helps.
+    public static let appUpdateRequired = RelayErrorCode(rawValue: "app_update_required")
     public static let `internal` = RelayErrorCode(rawValue: "internal")
 }
 
@@ -76,6 +79,19 @@ public enum RelayError: Error, Equatable, Sendable {
 
     /// What a suspended account gets for every authenticated request.
     public static let accountSuspended = RelayError.server(status: 403, code: .accountSuspended, message: nil)
+
+    /// `426`: the relay no longer serves this app's client generation
+    /// (§2.2), on any request and on the WebSocket upgrade. The status alone
+    /// decides it, as it must for a refused upgrade (no body reaches the
+    /// app there): the relay's one other `426`, `GET /v1/ws` without an
+    /// upgrade, is never sent by the app.
+    public var isAppUpdateRequired: Bool {
+        if case .server(426, _, _) = self { return true }
+        return false
+    }
+
+    /// What every request of an app below the relay's minimum generation gets.
+    public static let appUpdateRequired = RelayError.server(status: 426, code: .appUpdateRequired, message: nil)
 }
 
 extension RelayError: LocalizedError {
@@ -99,6 +115,7 @@ extension RelayError: LocalizedError {
         case .connectionClosed:
             return localizer.string(.relayNetwork)
         case .server(let status, let code, _):
+            if isAppUpdateRequired { return localizer.string(.relayAppUpdateRequired) }
             switch code {
             case .badRequest?: return localizer.string(.relayBadRequest)
             case .unauthorized?: return localizer.string(.relayUnauthorized)

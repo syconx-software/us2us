@@ -222,6 +222,92 @@ class ConnectionSupervisorTest {
     }
 
     @Test
+    fun anUpgradeRefusedWith426StopsForGood() = runBlocking {
+        val opener = FakeOpener()
+        val clock = ManualClock()
+        val supervisor = make(opener, clock)
+        supervisor.start()
+        eventually { opener.latestStream?.isRunning == true }
+        opener.latestStream?.push(FakeStream.Event.Fail(ConnectionRejectedException(null, 426)))
+        eventually { supervisor.status.value == ConnectionStatus.UpdateRequired }
+        clock.advance(120.seconds)
+        settle()
+        assertEquals("no further connection attempts", 1, opener.streamCount)
+        supervisor.start()
+        supervisor.networkChanged(available = false)
+        supervisor.networkChanged(available = true)
+        settle()
+        assertEquals(1, opener.streamCount)
+        assertEquals(ConnectionStatus.UpdateRequired, supervisor.status.value)
+        // Stopping (a lock) leaves it as it is: the line is never shown as merely closed.
+        supervisor.stop()
+        assertEquals(ConnectionStatus.UpdateRequired, supervisor.status.value)
+        assertTrue(supervisor.status.value.isFinal)
+    }
+
+    @Test
+    fun aRefusedOpenStopsForGoodToo() = runBlocking {
+        val opener = FakeOpener()
+        val clock = ManualClock()
+        val supervisor = make(opener, clock)
+        // The token rotation settled before the upgrade (an HTTP request) was refused.
+        opener.failNextOpen(RelayException(426, RelayErrorCode.APP_UPDATE_REQUIRED, "update"))
+        supervisor.start()
+        eventually { supervisor.status.value == ConnectionStatus.UpdateRequired }
+        clock.advance(120.seconds)
+        settle()
+        assertEquals(0, opener.streamCount)
+    }
+
+    @Test
+    fun anotherRequestsRefusalClosesTheLineForGood() = runBlocking {
+        val opener = FakeOpener()
+        val clock = ManualClock()
+        val supervisor = make(opener, clock)
+        val collected = CopyOnWriteArrayList<ConnectionStatus>()
+        val listener = scope.launch { supervisor.statusUpdates.collect { collected += it } }
+        supervisor.start()
+        eventually { opener.latestStream?.isRunning == true }
+        opener.latestStream?.push(FakeStream.Event.QueueEmpty)
+        eventually { supervisor.status.value == ConnectionStatus.Open }
+        val stream = opener.latestStream!!
+        // A send got 426 over HTTP: the open socket closes, and nothing reconnects.
+        supervisor.updateRequired()
+        eventually { stream.isClosed && !stream.isRunning }
+        settle()
+        clock.advance(120.seconds)
+        settle()
+        assertEquals(1, opener.streamCount)
+        assertEquals(ConnectionStatus.UpdateRequired, supervisor.status.value)
+        supervisor.start()
+        settle()
+        assertEquals(1, opener.streamCount)
+        eventually { collected.lastOrNull() == ConnectionStatus.UpdateRequired }
+        assertTrue("never shown as closed or retrying afterwards", ConnectionStatus.Offline !in collected && collected.none { it is ConnectionStatus.Retrying })
+        listener.cancel()
+
+        // Told while waiting out a backoff: it does not wait any longer.
+        val waiting = FakeOpener()
+        val backingOff = make(waiting, clock)
+        waiting.failNextOpen(IOException("no route"))
+        backingOff.start()
+        eventually { backingOff.status.value is ConnectionStatus.Retrying }
+        backingOff.updateRequired()
+        eventually { backingOff.status.value == ConnectionStatus.UpdateRequired }
+        settle()
+        assertEquals(0, waiting.streamCount)
+
+        // Before it ever started: start() does nothing.
+        val fresh = FakeOpener()
+        val never = make(fresh, clock)
+        never.updateRequired()
+        never.start()
+        settle()
+        assertEquals(0, fresh.streamCount)
+        assertEquals(ConnectionStatus.UpdateRequired, never.status.value)
+    }
+
+    @Test
     fun closeCode4401AndTheCoreRejectionAreRevocationsToo() {
         assertTrue(ConnectionSupervisor.isRevocation(RelayStreamException(closeCode = RelaySocket.CLOSE_UNAUTHORIZED)))
         assertTrue(ConnectionSupervisor.isRevocation(ConnectionRejectedException(RelaySocket.CLOSE_UNAUTHORIZED, null)))

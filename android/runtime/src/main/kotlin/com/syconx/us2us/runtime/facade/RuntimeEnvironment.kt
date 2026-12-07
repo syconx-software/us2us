@@ -9,6 +9,7 @@ import com.syconx.us2us.core.vault.BootClock
 import com.syconx.us2us.runtime.engine.MessagingEngine
 import com.syconx.us2us.runtime.net.Backoff
 import com.syconx.us2us.runtime.net.NetworkPathWatcher
+import com.syconx.us2us.runtime.net.UpdateRequirement
 import com.syconx.us2us.runtime.storage.LocalStorage
 import com.syconx.us2us.runtime.storage.StorageLayout
 import com.syconx.us2us.runtime.support.RuntimeClock
@@ -57,6 +58,12 @@ data class RuntimeEnvironment(
     val wipeScheduler: BackgroundWipeScheduler? = null,
     /** SQLCipher with the keys of §5.3 (tests swap the SQL binding). */
     val storage: StorageOpener = StorageOpener { layout, key, now -> LocalStorage.open(layout, key, now) },
+    /**
+     * Raised when the relay no longer serves this app (PROTOCOL.md §2.2). The relay clients of
+     * [backends] raise it (production: [RelayBackendFactory] with the same one); the runtime raises
+     * it too when the socket is refused, and stops connecting once it is.
+     */
+    val updates: UpdateRequirement = UpdateRequirement(),
 ) {
     val storageLayout: StorageLayout get() = StorageLayout.standard(directories)
 
@@ -74,13 +81,15 @@ data class RuntimeEnvironment(
         fun production(context: Context, relayUrl: String, biometrics: BiometricKeyProtector): RuntimeEnvironment {
             val application = context.applicationContext ?: context
             val watcher = NetworkPathWatcher(application)
+            val updates = UpdateRequirement()
             return RuntimeEnvironment(
                 directories = AppDirectories.standard(application),
                 secureItems = KeystoreItemStore.standard(application),
                 biometrics = biometrics,
-                backends = RelayBackendFactory(relayUrl),
+                backends = RelayBackendFactory(relayUrl, updates),
                 network = NetworkWatching { onChange -> watcher.start(onChange) },
                 wipeScheduler = AlarmWipeScheduler(application),
+                updates = updates,
             )
         }
     }
@@ -131,6 +140,9 @@ sealed interface RuntimeError {
 
     /** The relay revoked this installation's token (restored on another phone). */
     data object Revoked : RuntimeError
+
+    /** The relay no longer serves this version of the app (PROTOCOL.md §2.2): only an update helps. */
+    data object UpdateRequired : RuntimeError
 
     /** The relay refuses the backup's token: restored on another phone since, or its account deleted. */
     data object BackupRevoked : RuntimeError

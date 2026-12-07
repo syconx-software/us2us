@@ -17,5 +17,6 @@
     <string name="runtime_line_offline">Hat kapalı</string>
     <string name="runtime_line_waiting_for_network">İnternet yok · bekleniyor</string>
     <string name="runtime_line_revoked">Bu telefonun hattı kapandı: hesap silindi ya da başka bir telefonda kullanılıyor</string>
+    <string name="runtime_line_update_required">Güncelleme gerekli</string>
     <string name="runtime_line_locked">Kilitli</string>
 </resources>

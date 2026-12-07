@@ -951,7 +951,8 @@ class Messenger(
     /**
      * Holds the WebSocket (§4.7) and hands every decrypted message to [handler], reconnecting with
      * exponential backoff. Returns only by cancellation, or throws [ConnectionRejectedException]
-     * when another connection replaced this one or the token is invalid.
+     * when another connection replaced this one, the token is invalid, or the relay refused the
+     * upgrade with `426` because it no longer serves this app (§2.2).
      *
      * Before every connection attempt a pending token rotation is settled ([finishPendingTokenRotation],
      * §5.5 step 3.4): while its outcome stays unknown nothing connects and it is asked again with

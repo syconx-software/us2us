@@ -134,6 +134,15 @@ class FakeRelay(private val registerDifficulty: Int = 4, private val messageDiff
     @Volatile
     var choosesTokens = false
 
+    /**
+     * The relay's `MIN_CLIENT_GENERATION` (PROTOCOL.md §2.2): a request or WebSocket upgrade whose
+     * `X-Us2us-Generation` is lower (none, or not a plain number, counts as 1) is answered
+     * `426 app_update_required` before anything else is looked at; `GET /v1/health` never is.
+     * `null`, the default, serves every generation.
+     */
+    @Volatile
+    var minimumClientGeneration: Int? = null
+
     /** Every request as `"METHOD /path"`, in order, also those answered by an injected failure. */
     val requests = CopyOnWriteArrayList<String>()
 
@@ -240,6 +249,9 @@ class FakeRelay(private val registerDifficulty: Int = 4, private val messageDiff
             if (request.method == "POST" && request.url.encodedPath == "/v1/accounts/me/token") {
                 request.headers["X-Auth-Token"]?.let { header -> runCatching { AuthToken.parse(header) }.getOrNull()?.let(tokenRotations::add) }
             }
+            if (refusesGeneration(request)) {
+                return@synchronized error(426, "app_update_required", "This version is no longer supported. Please update the app to continue.")
+            }
             val injected = injections.indexOfFirst { it.first(request) }
             when (val injection = if (injected >= 0) injections.removeAt(injected).second else null) {
                 Injection.Fail -> error(503, "internal", "injected failure")
@@ -261,6 +273,13 @@ class FakeRelay(private val registerDifficulty: Int = 4, private val messageDiff
         } catch (e: IllegalArgumentException) {
             error(400, "bad_request", e.message ?: "")
         }
+    }
+
+    private fun refusesGeneration(r: RecordedRequest): Boolean {
+        val minimum = minimumClientGeneration ?: return false
+        if (r.method == "GET" && r.url.encodedPath == "/v1/health") return false
+        val generation = r.headers["X-Us2us-Generation"]?.takeIf { it.matches(Regex("[0-9]{1,9}")) }?.toInt() ?: 1
+        return generation < minimum
     }
 
     private fun route(r: RecordedRequest): MockResponse {

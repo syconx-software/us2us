@@ -28,7 +28,7 @@ extension MessagingEngine {
     /// oldest entry of each contact is considered, so a retrying message
     /// never lets a later one overtake it. Returns when the next entry is due.
     func flushOutbox() async -> Date? {
-        guard running, let entries = try? read({ try $0.outbox.all() }) else { return nil }
+        guard running, !refusedByRelay, let entries = try? read({ try $0.outbox.all() }) else { return nil }
         var queues: [AccountId: [OutboxEntry]] = [:]
         var order: [AccountId] = []
         for entry in entries where entry.state != .failed {
@@ -37,7 +37,7 @@ extension MessagingEngine {
         }
         var nextDue: Date?
         for recipient in order {
-            guard running, !Task.isCancelled else { return nil }
+            guard running, !Task.isCancelled, !refusedByRelay else { return nil }
             var queue = queues[recipient] ?? []
             while running, !Task.isCancelled, var head = queue.first {
                 let now = clock.now()
@@ -157,6 +157,11 @@ extension MessagingEngine {
                 return .retry(code: "access_denied", retryAfter: nil)
             // Suspended (§4.3): kept as it is; nothing is lost if it is lifted.
             case .server(403, .accountSuspended?, _): return .hold
+            // This version of the app is no longer served (§2.2): kept as it
+            // is, and sent by the updated app. Nothing else is tried meanwhile.
+            case .server(426, _, _):
+                refusedByRelay = true
+                return .hold
             case .server(403, _, _): return .retry(code: "pow", retryAfter: 0)
             case .server(400, _, _), .server(413, _, _), .payloadTooLarge: return .drop(code: "invalid")
             case .server(401, _, _), .notAuthenticated: return .hold

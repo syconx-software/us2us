@@ -32,6 +32,7 @@ public enum RuntimeString: String, CaseIterable, Sendable {
     case lineWaitingForNetwork
     case lineRevoked
     case lineSuspended
+    case lineUpdateRequired
     case lineLocked
 
     var texts: (en: String, tr: String) {
@@ -65,6 +66,9 @@ public enum RuntimeString: String, CaseIterable, Sendable {
             )
         case .lineSuspended:
             return ("This account was suspended", "Bu hesap askıya alındı")
+        case .lineUpdateRequired:
+            // The relay no longer serves this version of the app (PROTOCOL §2.2).
+            return ("Update required", "Güncelleme gerekli")
         case .lineLocked: return ("Locked", "Kilitli")
         }
     }

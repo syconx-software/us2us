@@ -84,6 +84,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -147,6 +148,13 @@ class AppRuntime(
 
     /** The "hat" line ([ConnectionStatus.line]). */
     val connection: StateFlow<ConnectionStatus> = connectionFlow.asStateFlow()
+
+    /**
+     * The relay no longer serves this app (`426 app_update_required`, PROTOCOL.md §2.2), as any
+     * request of this process found out: during onboarding and restore as well as in a session.
+     * Never `false` again in this process; the app shows only "Update required" from then on.
+     */
+    val updateRequired: StateFlow<Boolean> get() = environment.updates.isRequired
 
     private val chatsFlow = MutableStateFlow<List<ChatSummary>>(emptyList())
 
@@ -761,14 +769,25 @@ class AppRuntime(
             backoff = environment.reconnectBackoff,
         )
         if (!networkAvailable) supervisor.networkChanged(false)
+        // The relay no longer serves this app (§2.2): this line never opens; what is queued stays queued.
+        if (environment.updates.isRequired.value) supervisor.updateRequired()
         // The read-receipt setting as the community engine finds it when a message is displayed.
         val opened = Session(key, storage, backend, engine, supervisor, supervisorScope) { settingsFlow.value.readReceipts }
         opened.listeners += scope.launch { engine.changes.collect { engineChanged(it) } }
         opened.listeners += scope.launch {
             supervisor.statusUpdates.collect { status ->
+                // The relay refused this version on the upgrade (§2.2): the whole app says so, not only this line.
+                if (status == ConnectionStatus.UpdateRequired) environment.updates.raise()
                 connectionChanged(status)
                 if (!status.isConnected) engine.connectionClosed()
             }
+        }
+        // Refused on another request (a send, a key upload, a community poll): the socket closes for good as well,
+        // and community polls and sends stop with it, as on iOS (what they queued stays queued).
+        opened.listeners += scope.launch {
+            environment.updates.isRequired.first { it }
+            supervisor.updateRequired()
+            cancelCommunityOperations()
         }
         return opened
     }
@@ -842,10 +861,15 @@ class AppRuntime(
         session.listeners += scope.launch { engine.revision.collect { if (isCurrent(session)) communityRevisionFlow.value += 1 } }
     }
 
-    private fun clearUnlockedState() {
-        // Community HTTP polls and fanout stop immediately on lock, even during the direct-chat grace period.
+    /** Cancels the community work under way (polls, fanout, downloads); each caller sees [RuntimeError.Locked] or [RuntimeError.UpdateRequired]. */
+    private fun cancelCommunityOperations() {
         communityOperations.toList().forEach { it.cancel() }
         communityOperations.clear()
+    }
+
+    private fun clearUnlockedState() {
+        // Community HTTP polls and fanout stop immediately on lock, even during the direct-chat grace period.
+        cancelCommunityOperations()
         communityDownloadsFlow.value = emptyMap()
         refreshJob?.cancel()
         refreshJob = null
@@ -877,11 +901,14 @@ class AppRuntime(
      * second libsignal store and cannot publish a result after the app locks.
      *
      * A lock cancels the operation, not its caller: the caller sees [RuntimeError.Locked] and can
-     * carry on (a screen's poll resumes after the next unlock). */
+     * carry on (a screen's poll resumes after the next unlock). Once the relay no longer serves
+     * this version (PROTOCOL.md §2.2) nothing starts any more ([RuntimeError.UpdateRequired]): the
+     * relay is not asked again and what is stored or queued stays as it is. */
     suspend fun <T> withCommunities(action: suspend (com.syconx.us2us.runtime.community.CommunityEngine) -> T): T {
         val caller = currentCoroutineContext()
         return try {
             withContext(main) {
+                if (environment.updates.isRequired.value) runtimeFailure(RuntimeError.UpdateRequired)
                 val current = session
                 if (current == null || !isCurrent(current)) runtimeFailure(RuntimeError.Locked)
                 val communities = current.communities ?: runtimeFailure(RuntimeError.Locked)
@@ -898,7 +925,7 @@ class AppRuntime(
             }
         } catch (e: CancellationException) {
             caller.ensureActive()
-            runtimeFailure(RuntimeError.Locked, e)
+            runtimeFailure(if (environment.updates.isRequired.value) RuntimeError.UpdateRequired else RuntimeError.Locked, e)
         }
     }
 

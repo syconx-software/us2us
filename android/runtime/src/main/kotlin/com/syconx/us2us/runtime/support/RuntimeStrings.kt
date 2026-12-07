@@ -48,6 +48,9 @@ enum class RuntimeString {
     LINE_OFFLINE,
     LINE_WAITING_FOR_NETWORK,
     LINE_REVOKED,
+
+    /** The relay no longer serves this app (PROTOCOL.md §2.2). */
+    LINE_UPDATE_REQUIRED,
     LINE_LOCKED,
     ;
 

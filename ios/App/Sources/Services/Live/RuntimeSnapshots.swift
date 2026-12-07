@@ -176,6 +176,7 @@ extension LiveMapping.LiveConnection {
         case .retrying: self = .retrying
         case .revoked: self = .revoked
         case .suspended: self = .suspended
+        case .updateRequired: self = .updateRequired
         }
     }
 }

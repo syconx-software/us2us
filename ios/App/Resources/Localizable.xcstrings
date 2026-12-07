@@ -745,6 +745,24 @@
         }
       }
     },
+    "chats.line.update" : {
+      "comment" : "4.1 connection line when the relay no longer serves this version of the app (PROTOCOL §2.2); nothing is retried until the app is updated.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Line closed · update required"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hat kapalı · güncelleme gerekli"
+          }
+        }
+      }
+    },
     "chats.preview.disappearing" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2552,6 +2570,60 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dün"
+          }
+        }
+      }
+    },
+    "update.action" : {
+      "comment" : "The one button of the “Update required” screen: opens the app's page in the App Store (iOS) or Google Play (Android).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update the app"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uygulamayı güncelle"
+          }
+        }
+      }
+    },
+    "update.message" : {
+      "comment" : "Body of the “Update required” screen, shown over everything when the relay answers 426 app_update_required (PROTOCOL §2.2). Messages waiting to be sent stay queued.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This version is no longer supported. Update the app to continue; nothing on this phone is deleted."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu sürüm artık desteklenmiyor. Devam etmek için uygulamayı güncelle; bu telefondaki hiçbir şey silinmez."
+          }
+        }
+      }
+    },
+    "update.title" : {
+      "comment" : "Title of the full-screen notice shown when the relay no longer serves this version of the app (PROTOCOL §2.2).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update required"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Güncelleme gerekli"
           }
         }
       }

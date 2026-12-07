@@ -22,6 +22,11 @@ public enum ConnectionStatus: Sendable, Equatable {
     /// code `4403`, §4.3). No more attempts are made until the next unlock;
     /// nothing on this phone is deleted (a suspension can be lifted).
     case suspended
+    /// The relay no longer serves this version of the app (`426`, PROTOCOL
+    /// §2.2). No more attempts are made in this process; only an update of
+    /// the app helps. Nothing on this phone is deleted, and what waits to be
+    /// sent stays queued.
+    case updateRequired
 
     /// The localized "hat" line.
     public func line(strings: RuntimeStrings = .current) -> String {
@@ -33,13 +38,14 @@ public enum ConnectionStatus: Sendable, Equatable {
         case .waitingForNetwork: return strings.string(.lineWaitingForNetwork)
         case .revoked: return strings.string(.lineRevoked)
         case .suspended: return strings.string(.lineSuspended)
+        case .updateRequired: return strings.string(.lineUpdateRequired)
         }
     }
 
     public var isConnected: Bool { self == .open || self == .syncing }
 
-    /// The relay refused this account for good: nothing is retried.
-    public var isFinal: Bool { self == .revoked || self == .suspended }
+    /// The relay refused this account or this app for good: nothing is retried.
+    public var isFinal: Bool { self == .revoked || self == .suspended || self == .updateRequired }
 }
 
 /// Callbacks of a ``ConnectionSupervisor``.
@@ -63,7 +69,8 @@ public struct ConnectionEvents: Sendable {
 /// is active and unlocked, or inside the 30-second background grace period —
 /// and closed otherwise. Reconnects with jittered exponential backoff
 /// (``Backoff``), waits for the network path, and gives up for good when the
-/// relay revokes the token or suspends the account. Keep-alive pings (≤ 30 s) and de-duplication by
+/// relay revokes the token, suspends the account or no longer serves this
+/// version of the app. Keep-alive pings (≤ 30 s) and de-duplication by
 /// relay id happen inside Us2usKit's `RelayConnection` / `Messenger.run`.
 public actor ConnectionSupervisor {
     private let backend: any MessagingBackend
@@ -128,10 +135,22 @@ public actor ConnectionSupervisor {
     /// Any request was answered `403 account_suspended` (§4.3): the socket
     /// closes and no attempt follows (`start()` does nothing any more).
     public func accountSuspended() {
-        guard status != .suspended else { return }
+        guard status != .suspended, status != .updateRequired else { return }
         RuntimeLog.relay.notice("account suspended")
         allowed = false
         setStatus(.suspended)
+        current?.close()
+        wake.signal()
+    }
+
+    /// The relay no longer serves this version of the app (`426`, PROTOCOL
+    /// §2.2), on the WebSocket upgrade or any other request: the socket
+    /// closes and no attempt follows (`start()` does nothing any more).
+    public func updateRequired() {
+        guard status != .updateRequired else { return }
+        RuntimeLog.relay.notice("app update required")
+        allowed = false
+        setStatus(.updateRequired)
         current?.close()
         wake.signal()
     }
@@ -175,6 +194,10 @@ public actor ConnectionSupervisor {
             } catch {
                 current = nil
                 guard allowed else { break }
+                if Self.isUpdateRequired(error) {
+                    updateRequired()
+                    return
+                }
                 if Self.isRevocation(error) {
                     RuntimeLog.relay.notice("token revoked")
                     allowed = false
@@ -221,6 +244,11 @@ public actor ConnectionSupervisor {
     /// `403 account_suspended` on the upgrade or close code `4403` (§4.3, §4.7).
     static func isSuspension(_ error: Error) -> Bool {
         (error as? RelayError)?.isAccountSuspended == true
+    }
+
+    /// `426` on the upgrade (§2.2): this version of the app is no longer served.
+    static func isUpdateRequired(_ error: Error) -> Bool {
+        (error as? RelayError)?.isAppUpdateRequired == true
     }
 }
 

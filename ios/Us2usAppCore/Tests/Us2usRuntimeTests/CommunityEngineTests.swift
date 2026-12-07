@@ -376,7 +376,11 @@ struct CommunityEngineTests {
         let ids = try (0..<3).map { try fixture.receive("merhaba \($0)", from: alice, in: state) }
         let report = try await fixture.engine.sync()
         #expect(report.issue == nil)
-        #expect(try fixture.texts(state.id) == ["merhaba 0", "merhaba 1", "merhaba 2"])
+        // Envelopes stored in one pass can share a millisecond, and their order
+        // is then not defined (US2-668): the content is checked, not the order.
+        let texts = try fixture.texts(state.id)
+        #expect(texts.count == 3)
+        #expect(Set(texts) == ["merhaba 0", "merhaba 1", "merhaba 2"])
         #expect(fixture.relay.acked == ids)
         #expect(try fixture.storage.read { try $0.contacts.all() }.isEmpty)
         // The roster came with /mine: no extra fetch for three envelopes.

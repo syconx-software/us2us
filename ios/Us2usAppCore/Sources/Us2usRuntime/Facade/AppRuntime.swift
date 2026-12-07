@@ -43,6 +43,13 @@ public final class AppRuntime {
     public internal(set) var biometryKind: BiometryKind = .none
     /// The "hat" line (``ConnectionStatus/line(strings:)``).
     public internal(set) var connection: ConnectionStatus = .offline
+    /// The relay no longer serves this version of the app (`426`, PROTOCOL
+    /// §2.2), as any request of this process found, onboarding and restore
+    /// included: “Update required” covers the app in every state. Nothing is
+    /// connected or retried any more, nothing on this phone is deleted, and
+    /// what waits to be sent stays queued. Never `false` again in this
+    /// process: an update of the app starts a new one.
+    public private(set) var updateRequired = false
     /// Conversations (accepted, outgoing requests, blocked), most recent first.
     public internal(set) var chats: [ChatSummary] = []
     /// Incoming message requests ("Mesaj istekleri").
@@ -178,6 +185,10 @@ public final class AppRuntime {
         networkWatcher?.start { [weak self] available in
             Task { @MainActor in await self?.session?.supervisor.networkChanged(available: available) }
         }
+        environment.updates.observe { [weak self] in
+            Task { @MainActor in self?.noteUpdateRequired() }
+        }
+        if environment.updates.isRequired { updateRequired = true }
         Task { await refreshLockScreen() }
     }
 
@@ -585,6 +596,8 @@ public final class AppRuntime {
         (backend as? MessengerBackend)?.messenger.relay.observeSuspension { [weak supervisor] in
             Task { await supervisor?.accountSuspended() }
         }
+        // A `426` of any request (§2.2) reaches the supervisor through
+        // `environment.updates` (``noteUpdateRequired()``).
         let session = Session(key: key, storage: storage, backend: backend, engine: engine, supervisor: supervisor)
         session.listen(
             engineChanges: { [weak self] change in self?.engineChanged(change) },
@@ -609,6 +622,8 @@ public final class AppRuntime {
         }
         self.session = session
         lockState = .unlocked
+        // This version is no longer served (§2.2): the new session never connects.
+        if updateRequired { await session.supervisor.updateRequired() }
         recordingNotified = []
         ownUsername = await session.backend.username().value
         ownAvatar = await session.backend.ownAvatar()
@@ -1125,16 +1140,29 @@ public final class AppRuntime {
     }
 
     private func connectionChanged(_ status: ConnectionStatus) {
+        // The WebSocket upgrade refused with `426` (§2.2), whatever the lock state.
+        if status == .updateRequired { environment.updates.raise() }
         guard lockState == .unlocked || session?.inGrace == true else { return }
         connection = status
-        // Suspended (§4.3): the communities stop polling too. Nothing on this
-        // phone is deleted; the next unlock tries again.
-        if status == .suspended { communities?.stop() }
+        // Suspended (§4.3) or no longer served (§2.2): the communities stop
+        // polling too. Nothing on this phone is deleted; after a suspension
+        // the next unlock tries again.
+        if status == .suspended || status == .updateRequired { communities?.stop() }
         // Every connection attempt settles a pending rotation first (§5.5
         // step 3.4): once it has, the notice goes.
         if tokenRotationPending, let session {
             Task { await self.refreshTokenRotationState(session) }
         }
+    }
+
+    /// `environment.updates` was raised (§2.2): from now on nothing of this
+    /// process connects to the relay. Idempotent.
+    private func noteUpdateRequired() {
+        guard !updateRequired else { return }
+        RuntimeLog.relay.notice("app update required")
+        updateRequired = true
+        communities?.stop()
+        if let supervisor = session?.supervisor { Task { await supervisor.updateRequired() } }
     }
 
     // MARK: Token rotation after a restore (§5.5 step 3.4)

@@ -380,6 +380,70 @@ class RelayClientTest {
     }
 
     @Test
+    fun `every request and the websocket upgrade carry the client generation`() = runBlocking {
+        val mediaId = ByteArray(16) { 4 }
+        server.enqueue(json(200, """{"accountId":"$peer","usernameHash":"${Base64Url.encode(ByteArray(32))}"}"""))
+        server.enqueue(json(200, """{"token":"v1.register.x","difficulty":18,"expiresAt":1760000000000}"""))
+        server.enqueue(json(202, """{"id":"AAAAAAAAAAAAAAAAAAAAAA","serverTimestamp":1}"""))
+        server.enqueue(MockResponse.Builder().code(200).body(Buffer().write(ByteArray(10))).build())
+        server.enqueue(noContent())
+        server.enqueue(noContent())
+        server.enqueue(MockResponse.Builder().code(404).build())
+        server.enqueue(json(401, """{"error":{"code":"unauthorized","message":"bad token"}}"""))
+
+        authed.me()
+        anonymous.registrationChallenge()
+        authed.sendEnvelope(peer, byteArrayOf(1), DeliveryAuthorization.WithAccessKey(AccessKey(ByteArray(16))))
+        anonymous.downloadMedia(mediaId, ByteArrayOutputStream())
+        anonymous.deleteMedia(mediaId, ByteArray(32))
+        anonymous.rotateAuthToken(AuthToken(ByteArray(32) { 1 }), authenticatingWith = token)
+        authed.fetchAvatar(peer)
+        withTimeout(10_000) { authed.openSocket().events.toList() }
+
+        val paths = (1..8).map { index ->
+            val request = take()
+            assertEquals("2", request.headers["X-Us2us-Generation"], "request $index (${request.url.encodedPath})")
+            request.url.encodedPath
+        }
+        assertEquals("/v1/ws", paths.last(), "the upgrade too")
+        assertEquals(2, RelayClient.CLIENT_GENERATION)
+        assertEquals("X-Us2us-Generation", RelayClient.CLIENT_GENERATION_HEADER)
+    }
+
+    @Test
+    fun `a relay that no longer serves this app says so with 426`() = runBlocking {
+        server.enqueue(json(426, """{"error":{"code":"app_update_required","message":"This version is no longer supported. Please update the app to continue."}}"""))
+        server.enqueue(json(426, """{"error":{"code":"app_update_required","message":"update"}}"""))
+        server.enqueue(MockResponse.Builder().code(426).body("upgrade required").build())
+        server.enqueue(json(409, """{"error":{"code":"username_taken","message":"taken"}}"""))
+
+        val refused = assertThrows<RelayException> { runBlocking { authed.keyStatus() } }
+        assertEquals(426, refused.httpStatus)
+        assertEquals(RelayErrorCode.APP_UPDATE_REQUIRED, refused.code)
+        assertTrue(refused.isUpdateRequired)
+        val anonymousSend = assertThrows<RelayException> {
+            runBlocking { authed.sendEnvelope(peer, byteArrayOf(1), DeliveryAuthorization.WithAccessKey(AccessKey(ByteArray(16)))) }
+        }
+        assertTrue(anonymousSend.isUpdateRequired, "sender-hiding requests are refused alike")
+        // Without the JSON body (a proxy that rewrote it) the status still says it.
+        val bare = assertThrows<RelayException> { runBlocking { anonymous.registrationChallenge() } }
+        assertEquals(RelayErrorCode.UNKNOWN, bare.code)
+        assertTrue(bare.isUpdateRequired)
+        assertFalse(assertThrows<RelayException> { runBlocking { anonymous.register(dummyRegistration()) } }.isUpdateRequired)
+    }
+
+    @Test
+    fun `a websocket upgrade refused with 426 is not retried`() = runBlocking {
+        server.enqueue(json(426, """{"error":{"code":"app_update_required","message":"update"}}"""))
+        val events = withTimeout(10_000) { authed.openSocket().events.toList() }
+        val failed = events.single() as SocketEvent.Failed
+        assertEquals(RelayException.HTTP_UPGRADE_REQUIRED, failed.httpStatus)
+        assertFalse(failed.isRetryable)
+        assertTrue(SocketEvent.Failed(IOException("reset"), null).isRetryable, "a broken connection still is")
+        assertTrue(SocketEvent.Failed(IOException("busy"), 503).isRetryable)
+    }
+
+    @Test
     fun `avatar writes carry the record or the version, and a stale one learns the highest`() = runBlocking {
         server.enqueue(MockResponse.Builder().code(204).addHeader("ETag", "\"3\"").build())
         server.enqueue(json(409, """{"error":{"code":"stale_version","message":"stale"}}""", "X-Avatar-Version" to "7"))

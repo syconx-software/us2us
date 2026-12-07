@@ -71,6 +71,12 @@ sealed interface RelayFailure {
     /** Close code `4001`: another connection of this account took over. */
     data object Replaced : RelayFailure
 
+    /**
+     * `426` on a request or the upgrade (`app_update_required`, PROTOCOL.md §2.2): the relay no
+     * longer serves this app's client generation. Retrying does not help; an update of the app does.
+     */
+    data object UpdateRequired : RelayFailure
+
     /** `429`, with the relay's `Retry-After` if it sent one. */
     data class RateLimited(val retryAfter: Duration?) : RelayFailure
 
@@ -95,11 +101,12 @@ sealed interface RelayFailure {
         private fun classify(error: Throwable): RelayFailure? = when (error) {
             is RelayStreamException -> from(error.closeCode, error.httpStatus, error.retryAfter)
             is ConnectionRejectedException -> from(error.code, error.httpStatus, null)
-            is RelayException -> from(null, error.httpStatus, error.retryAfterSeconds?.seconds)
+            is RelayException -> if (error.isUpdateRequired) UpdateRequired else from(null, error.httpStatus, error.retryAfterSeconds?.seconds)
             else -> null
         }
 
         private fun from(closeCode: Int?, httpStatus: Int?, retryAfter: Duration?): RelayFailure? = when {
+            httpStatus == RelayException.HTTP_UPGRADE_REQUIRED -> UpdateRequired
             closeCode == RelaySocket.CLOSE_UNAUTHORIZED || httpStatus == HTTP_UNAUTHORIZED -> Revoked
             closeCode == RelaySocket.CLOSE_REPLACED -> Replaced
             httpStatus == HTTP_TOO_MANY_REQUESTS -> RateLimited(retryAfter)

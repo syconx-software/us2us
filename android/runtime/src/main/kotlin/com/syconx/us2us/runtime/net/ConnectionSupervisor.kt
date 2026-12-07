@@ -61,8 +61,9 @@ class ConnectionEvents(
  * Keeps the one WebSocket of §4.7 / §5.4 open while it is allowed (the app is active and
  * unlocked, or inside the 30-second background grace period) and closed otherwise. Reconnects
  * with jittered exponential backoff ([Backoff]), waits for the network, and gives up for good when
- * the relay revokes the token. Keep-alive pings (≤ 30 s) and de-duplication by relay id happen
- * inside the stream (the core's `RelaySocket` / `Messenger`).
+ * the relay revokes the token or no longer serves this app (`426`, PROTOCOL.md §2.2; also told by
+ * [updateRequired] when another request got it). Keep-alive pings (≤ 30 s) and de-duplication by
+ * relay id happen inside the stream (the core's `RelaySocket` / `Messenger`).
  *
  * The loop runs in [scope]; every method may be called from any thread.
  */
@@ -95,10 +96,10 @@ class ConnectionSupervisor(
     /** Every status change, in order (for one collector; the newest 32 are kept until collected). */
     val statusUpdates: Flow<ConnectionStatus> = updates.receiveAsFlow()
 
-    /** Connects (or keeps connecting) until [stop]. */
+    /** Connects (or keeps connecting) until [stop]. Does nothing once the line is final ([ConnectionStatus.isFinal]). */
     fun start() {
         val job = synchronized(lock) {
-            if (statusState.value == ConnectionStatus.Revoked) return
+            if (statusState.value.isFinal) return
             allowed = true
             if (loop != null) {
                 null
@@ -118,6 +119,20 @@ class ConnectionSupervisor(
         }
         wake.signal()
         running?.join()
+    }
+
+    /**
+     * The relay no longer serves this app, as a request outside the socket found out (an HTTP
+     * `426`, §2.2): stops for good, as a `426` on the upgrade does. The socket closes, a pending
+     * backoff is cut short and [start] does nothing from now on. Any thread.
+     */
+    fun updateRequired() {
+        synchronized(lock) {
+            allowed = false
+            setStatusLocked(ConnectionStatus.UpdateRequired)
+            current?.close()
+        }
+        wake.signal()
     }
 
     /** From the network watcher: reconnect at once when a network appears. */
@@ -167,11 +182,19 @@ class ConnectionSupervisor(
                 } catch (e: Exception) {
                     clearCurrent()
                     if (!isAllowed()) break
-                    if (isRevocation(e)) {
-                        RuntimeLog.relay.notice("token revoked")
+                    val final = when (RelayFailure.of(e)) {
+                        RelayFailure.Revoked -> ConnectionStatus.Revoked
+                        RelayFailure.UpdateRequired -> ConnectionStatus.UpdateRequired
+                        else -> null
+                    }
+                    if (final != null) {
+                        when (final) {
+                            ConnectionStatus.Revoked -> RuntimeLog.relay.notice("token revoked")
+                            else -> RuntimeLog.relay.notice("app update required")
+                        }
                         synchronized(lock) {
                             allowed = false
-                            setStatusLocked(ConnectionStatus.Revoked)
+                            setStatusLocked(final)
                         }
                         return
                     }
@@ -194,7 +217,7 @@ class ConnectionSupervisor(
             val restart = synchronized(lock) {
                 if (loop === self) loop = null
                 when {
-                    statusState.value == ConnectionStatus.Revoked -> null
+                    statusState.value.isFinal -> null
                     // start() came in while this loop was leaving: it found the loop still set and
                     // only signalled it, so carry on in a new one.
                     allowed && loop == null && scope.isActive -> scope.launch(start = CoroutineStart.LAZY) { runLoop() }.also { loop = it }
@@ -225,8 +248,9 @@ class ConnectionSupervisor(
         synchronized(lock) { setStatusLocked(status) }
     }
 
+    /** A final status ([ConnectionStatus.isFinal]) is never replaced, whatever the loop was doing when it came. */
     private fun setStatusLocked(status: ConnectionStatus) {
-        if (status == statusState.value) return
+        if (status == statusState.value || statusState.value.isFinal) return
         statusState.value = status
         updates.trySend(status)
     }

@@ -13,6 +13,7 @@ export type ErrorCode =
   | 'internal'
   | 'community_full'
   | 'community_inbox_full'
+  | 'app_update_required'
 
 export class ApiError extends Error {
   constructor(
@@ -56,6 +57,13 @@ export const unavailable = (retryAfterSeconds: number) =>
 export const communityInboxFull = (retryAfterSeconds: number, message: string) =>
   new ApiError(429, 'community_inbox_full', message, retryAfterSeconds)
 export const internalError = () => new ApiError(500, 'internal', 'internal error')
+/**
+ * The client's generation (`X-Us2us-Generation`, §2.2) is below the relay's
+ * MIN_CLIENT_GENERATION: only an update of the app helps. The apps show
+ * their own text for this code.
+ */
+export const appUpdateRequired = () =>
+  new ApiError(426, 'app_update_required', 'This version is no longer supported. Please update the app to continue.')
 
 /**
  * A log-safe summary of an unexpected error. Database errors from drizzle

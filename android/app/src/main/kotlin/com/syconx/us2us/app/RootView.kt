@@ -83,8 +83,10 @@ object RootTags {
 
 /**
  * The whole app in one composable: the theme from the saved preference, the environment every
- * screen reads, the root phases with their overlays, and the security layer above everything.
- * [onSystemBarsDark] is told whether the system bars sit on dark (light icons) or light content.
+ * screen reads, the root phases with their overlays, “Update required” over all of them once the
+ * relay no longer serves this version ([UpdateRequiredScreen]), and the security layer above
+ * everything. [onSystemBarsDark] is told whether the system bars sit on dark (light icons) or light
+ * content.
  */
 @Composable
 fun AppRoot(
@@ -101,6 +103,8 @@ fun AppRoot(
     var oldTheme by remember { mutableStateOf<ImageBitmap?>(null) }
     val oldThemeAlpha = remember { Animatable(0f) }
     val reduceMotion = rememberSystemReduceMotion()
+    // The relay no longer serves this version of the app (PROTOCOL §2.2): “Update required” covers it for the rest of the process.
+    val updateRequired by model.messenger.updateRequired.collectAsState()
     LaunchedEffect(requested) {
         if (requested == shownTheme) return@LaunchedEffect
         oldTheme = ThemeSnapshot.capture(view)
@@ -112,7 +116,7 @@ fun AppRoot(
     U2Theme(preference = shownTheme, reduceMotion = reduceMotion) {
         ScreenAwakeScope(
             preference = model.preferences.keepScreenOn,
-            contentVisible = model.phase == Phase.Unlocked && model.overlay == Overlay.None,
+            contentVisible = model.phase == Phase.Unlocked && model.overlay == Overlay.None && !updateRequired,
         ) {
             val systemBars = services?.systemBars ?: remember { U2SystemBars() }
             ProvideU2Environment(
@@ -134,10 +138,15 @@ fun AppRoot(
                     // The harness's preparation runs before its state's first frame: only the background until then.
                     if (model.isReady) {
                         DebugScreens.Provide(model.configuration) {
-                            U2OverlayHost {
-                                RootView(model)
-                                DebugScreens.Gallery(model.configuration)
+                            // Under “Update required” the app stays alive but unseen: its continuous work pauses,
+                            // and nothing of it is reachable by touch, back or accessibility.
+                            CompositionLocalProvider(LocalIsLayerVisible provides !updateRequired) {
+                                U2OverlayHost(if (updateRequired) Modifier.semantics { hideFromAccessibility() } else Modifier) {
+                                    RootView(model)
+                                    DebugScreens.Gallery(model.configuration)
+                                }
                             }
+                            if (updateRequired) UpdateRequiredScreen()
                             SecurityLayer(model)
                         }
                     }
@@ -182,7 +191,7 @@ fun RootView(model: AppModel) {
                 // Under the lock or the privacy cover nothing of the stack can be seen: its continuous work pauses.
                 val ownAvatar by model.messenger.ownAvatar.collectAsState()
                 CompositionLocalProvider(
-                    LocalIsLayerVisible provides (model.overlay == Overlay.None),
+                    LocalIsLayerVisible provides (LocalIsLayerVisible.current && model.overlay == Overlay.None),
                     LocalOwnAvatar provides ownAvatar.picture,
                 ) {
                     MainStack(model)

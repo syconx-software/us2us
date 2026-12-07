@@ -29,6 +29,12 @@ sealed interface ConnectionStatus {
      */
     data object Revoked : ConnectionStatus
 
+    /**
+     * The relay no longer serves this app (`426 app_update_required`, PROTOCOL.md §2.2). The line
+     * is never tried again; what is queued stays queued until the app is updated.
+     */
+    data object UpdateRequired : ConnectionStatus
+
     /** The localized "hat" line. */
     fun line(strings: RuntimeStrings): String = strings.string(
         when (this) {
@@ -38,8 +44,12 @@ sealed interface ConnectionStatus {
             Offline -> RuntimeString.LINE_OFFLINE
             WaitingForNetwork -> RuntimeString.LINE_WAITING_FOR_NETWORK
             Revoked -> RuntimeString.LINE_REVOKED
+            UpdateRequired -> RuntimeString.LINE_UPDATE_REQUIRED
         },
     )
 
     val isConnected: Boolean get() = this == Open || this == Syncing
+
+    /** A status the line never leaves: no attempt will be made again ([Revoked], [UpdateRequired]). */
+    val isFinal: Boolean get() = this == Revoked || this == UpdateRequired
 }

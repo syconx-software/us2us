@@ -629,6 +629,14 @@ interface MessengerService {
     /** What the phone's secure hardware adds to the secret code (PROTOCOL §5.2); 7.1 › Güvenlik says so when it is less than full. */
     val deviceProtection: StateFlow<DeviceProtection> get() = FullDeviceProtection
 
+    /**
+     * The server no longer serves this version of the app (`426 app_update_required`, PROTOCOL
+     * §2.2), as any of its requests found out: onboarding, a restore or an open account alike. Once
+     * `true` it stays so until the app is updated (a new process); the app then shows only “Update
+     * required” over everything, and the line stays closed. Messages waiting to be sent stay queued.
+     */
+    val updateRequired: StateFlow<Boolean> get() = NotRequired
+
     // MARK: Conveniences
 
     /** The user's own username (“sen”); empty before onboarding finished. */
@@ -645,6 +653,7 @@ private val DefaultOwnAvatar: StateFlow<OwnAvatarState> = constantStateFlow(OwnA
 private val EmptyLiveLocations: StateFlow<LiveLocationSnapshot> = constantStateFlow(LiveLocationSnapshot.Empty)
 private val ZeroRevision: StateFlow<Int> = constantStateFlow(0)
 private val NotPending: StateFlow<Boolean> = constantStateFlow(false)
+private val NotRequired: StateFlow<Boolean> = constantStateFlow(false)
 private val FullDeviceProtection: StateFlow<DeviceProtection> = constantStateFlow(DeviceProtection.Full)
 
 /** How much the phone's secure hardware adds to the secret code (PROTOCOL §5.2). */

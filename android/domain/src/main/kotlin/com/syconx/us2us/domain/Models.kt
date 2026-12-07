@@ -127,6 +127,12 @@ enum class ConnectionState {
      * restored on another phone, or the account was deleted); nothing is retried.
      */
     Revoked,
+
+    /**
+     * “Hat kapalı · güncelleme gerekli”: the relay no longer serves this version of the app
+     * (PROTOCOL §2.2); the line is not reopened until it is updated.
+     */
+    UpdateRequired,
 }
 
 // MARK: - Messages

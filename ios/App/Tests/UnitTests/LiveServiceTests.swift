@@ -333,7 +333,11 @@ struct LiveWiringTests {
         // reserved `.invalid` TLD (RFC 2606); its URL action only reads the index
         // and never opens or requests that address.
         let localLinkTags = ["https://message-link.invalid/"]
-        let allowed = ["https://relay.us2us.app", "https://us2us.app/u/", "https://wa.me/"] + websitePages + localLinkTags
+        // “Güncelleme gerekli” (§2.2) hands the app's App Store page to the
+        // system, which opens the App Store; the app never requests it.
+        let storePages = ["https://apps.apple.com/app/id6820878567"]
+        let allowed = ["https://relay.us2us.app", "https://us2us.app/u/", "https://wa.me/"] + websitePages
+            + localLinkTags + storePages
         let pattern = try NSRegularExpression(pattern: #"https?://[A-Za-z0-9.\-]+[/A-Za-z0-9._\-]*"#)
         var offenders: [String] = []
         let enumerator = FileManager.default.enumerator(at: sources, includingPropertiesForKeys: nil)

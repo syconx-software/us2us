@@ -163,6 +163,58 @@ struct ConnectionSupervisorTests {
         #expect(await supervisor.status == .suspended)
     }
 
+    @Test("426 on the upgrade: update required, never reconnected (PROTOCOL §2.2)")
+    func refusedGenerationStopsForGood() async throws {
+        let backend = FakeBackend()
+        let clock = ManualClock()
+        let supervisor = make(backend, clock: clock, recorder: Recorder())
+        await supervisor.start()
+        try await eventually { backend.latestStream?.isRunning == true }
+        backend.latestStream?.push(.fail(.appUpdateRequired))
+        try await eventually { await supervisor.status == .updateRequired }
+        clock.advance(by: 600)
+        await settle()
+        #expect(backend.streamCount == 1)
+        await supervisor.start()
+        await supervisor.networkChanged(available: false)
+        await supervisor.networkChanged(available: true)
+        await supervisor.accountSuspended()
+        await settle()
+        #expect(backend.streamCount == 1)
+        #expect(await supervisor.status == .updateRequired)
+    }
+
+    @Test("a 426 from any request closes the open socket for good")
+    func updateRequiredReportedByARequest() async throws {
+        let backend = FakeBackend()
+        let clock = ManualClock()
+        let supervisor = make(backend, clock: clock, recorder: Recorder())
+        await supervisor.start()
+        try await eventually { backend.latestStream?.isRunning == true }
+        backend.latestStream?.push(.queueEmpty)
+        try await eventually { await supervisor.status == .open }
+        await supervisor.updateRequired()
+        try await eventually { await supervisor.status == .updateRequired }
+        clock.advance(by: 600)
+        await settle()
+        #expect(backend.streamCount == 1)
+        #expect(await supervisor.status == .updateRequired)
+        #expect(ConnectionStatus.updateRequired.isFinal)
+        #expect(ConnectionStatus.updateRequired.line(strings: RuntimeStrings(languageCode: "tr")) == "Güncelleme gerekli")
+        #expect(ConnectionStatus.updateRequired.line(strings: RuntimeStrings(languageCode: "en")) == "Update required")
+    }
+
+    @Test("only 426 means update required")
+    func onlyUpgradeRequiredIsUpdateRequired() {
+        #expect(ConnectionSupervisor.isUpdateRequired(RelayError.appUpdateRequired))
+        #expect(ConnectionSupervisor.isUpdateRequired(RelayError.server(status: 426, code: nil, message: nil)))
+        #expect(!ConnectionSupervisor.isUpdateRequired(RelayError.accountSuspended))
+        #expect(!ConnectionSupervisor.isUpdateRequired(RelayError.server(status: 400, code: .badRequest, message: nil)))
+        #expect(!ConnectionSupervisor.isUpdateRequired(RelayError.connectionClosed(code: 1011)))
+        #expect(!ConnectionSupervisor.isSuspension(RelayError.appUpdateRequired))
+        #expect(!ConnectionSupervisor.isRevocation(RelayError.appUpdateRequired))
+    }
+
     @Test("other refusals keep their meaning: 403 access_denied retries, 4401 revokes")
     func otherRefusalsAreNotSuspension() async throws {
         #expect(!ConnectionSupervisor.isSuspension(RelayError.server(status: 403, code: .accessDenied, message: nil)))

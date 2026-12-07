@@ -31,11 +31,19 @@ public protocol BackendFactory: Sendable {
 
 /// The production backend factory: one ``RelayClient`` per account, built by
 /// ``NetworkPolicy`` (https only, constant headers, isolated anonymous session).
+/// A `426` that any of their requests gets (PROTOCOL.md §2.2), registration
+/// and restore included, raises `updates`.
 public struct RelayBackendFactory: BackendFactory {
     public let relayURL: URL
+    public let updates: UpdateRequirement?
 
-    public init(relayURL: URL = RelayClient.productionURL) {
+    public init(relayURL: URL = RelayClient.productionURL, updates: UpdateRequirement? = nil) {
         self.relayURL = relayURL
+        self.updates = updates
+    }
+
+    private func makeRelayClient() throws -> RelayClient {
+        try NetworkPolicy.makeRelayClient(baseURL: relayURL, updates: updates)
     }
 
     static func configuration(for storage: LocalStorage) -> Messenger.Configuration {
@@ -49,7 +57,7 @@ public struct RelayBackendFactory: BackendFactory {
 
     public func register(username: NormalizedUsername, storage: LocalStorage) async throws -> any MessagingBackend {
         guard let protocolStore = storage.protocolStore else { throw StorageError.invalidState("no identity") }
-        let relay = try NetworkPolicy.makeRelayClient(baseURL: relayURL)
+        let relay = try makeRelayClient()
         let messenger = try await Messenger.register(
             username: username, store: protocolStore, relay: relay, configuration: Self.configuration(for: storage),
             saveAccount: storage.accountSaver)
@@ -70,7 +78,7 @@ public struct RelayBackendFactory: BackendFactory {
 
     public func open(account: LocalAccount, storage: LocalStorage) throws -> any MessagingBackend {
         guard let protocolStore = storage.protocolStore else { throw StorageError.invalidState("no identity") }
-        let relay = try NetworkPolicy.makeRelayClient(baseURL: relayURL)
+        let relay = try makeRelayClient()
         let messenger = Messenger(
             account: account, store: protocolStore, relay: relay, configuration: Self.configuration(for: storage),
             saveAccount: storage.accountSaver)
@@ -81,7 +89,7 @@ public struct RelayBackendFactory: BackendFactory {
     public func restore(
         _ backup: BRPAccountBackup, storage: LocalStorage, beforeSavingAccount: @Sendable () async throws -> Void
     ) async throws -> any MessagingBackend {
-        let relay = try NetworkPolicy.makeRelayClient(baseURL: relayURL)
+        let relay = try makeRelayClient()
         let messenger = try await AccountBackupService.restore(
             backup, storage: storage, relay: relay, configuration: Self.configuration(for: storage),
             beforeSavingAccount: beforeSavingAccount)
@@ -93,7 +101,7 @@ public struct RelayBackendFactory: BackendFactory {
 
     public func checkBackup(_ backup: BRPAccountBackup) async throws {
         // Its own client: nothing of an open session is used or changed.
-        let relay = try NetworkPolicy.makeRelayClient(baseURL: relayURL)
+        let relay = try makeRelayClient()
         try await Messenger.checkBackup(backup, relay: relay)
     }
 }

@@ -30,14 +30,20 @@ sealed interface SocketEvent {
     /** The relay closed the connection. See [RelaySocket.CLOSE_REPLACED] and [RelaySocket.CLOSE_UNAUTHORIZED]. */
     data class Closed(val code: Int, val reason: String) : SocketEvent
 
-    /** The connection broke, or the upgrade was rejected ([httpStatus] is then set, e.g. 401). */
+    /**
+     * The connection broke, or the upgrade was rejected ([httpStatus] is then set: e.g. 401, or
+     * [RelayException.HTTP_UPGRADE_REQUIRED] when the relay no longer serves this app, §2.2).
+     */
     class Failed(val cause: Throwable, val httpStatus: Int?) : SocketEvent
 
-    /** Whether reconnecting can help, as opposed to another connection having taken over or a bad token. */
+    /**
+     * Whether reconnecting can help, as opposed to another connection having taken over, a bad
+     * token, or a relay that no longer serves this app (only an update helps then).
+     */
     val isRetryable: Boolean
         get() = when (this) {
             is Closed -> code != RelaySocket.CLOSE_REPLACED && code != RelaySocket.CLOSE_UNAUTHORIZED
-            is Failed -> httpStatus != 401
+            is Failed -> httpStatus != 401 && httpStatus != RelayException.HTTP_UPGRADE_REQUIRED
             else -> true
         }
 }

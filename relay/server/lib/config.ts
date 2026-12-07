@@ -1,4 +1,5 @@
 import { isIP } from 'node:net'
+import { MAX_CLIENT_GENERATION } from './client-generation'
 import { EPHEMERAL_BATCH_MAX_ITEMS } from './validation'
 
 /**
@@ -122,6 +123,12 @@ export interface RelayConfig {
   retentionIntervalMs: number
   /** How often the relay reads the list of suspended accounts, which the operator changes from another process. */
   suspensionCheckIntervalMs: number
+  /**
+   * The oldest client generation (`X-Us2us-Generation`, PROTOCOL.md §2.2)
+   * still served; older apps get `426 app_update_required`. `null` (unset)
+   * serves every client.
+   */
+  minClientGeneration: number | null
   trustProxy: boolean
   /** Peer addresses whose proxy header is believed (TRUST_PROXY=1 only). */
   trustProxyFrom: string[]
@@ -241,6 +248,9 @@ export function loadConfig(source: Env = process.env): RelayConfig {
     inactiveAccountDays: env.int('INACTIVE_ACCOUNT_DAYS', 180, 1, 3650),
     retentionIntervalMs: env.int('RETENTION_INTERVAL_SECONDS', 300, 1, 86_400) * 1000,
     suspensionCheckIntervalMs: env.int('SUSPENSION_CHECK_SECONDS', 10, 1, 3600) * 1000,
+    minClientGeneration: env.raw('MIN_CLIENT_GENERATION') === undefined
+      ? null
+      : env.int('MIN_CLIENT_GENERATION', 1, 1, MAX_CLIENT_GENERATION),
     trustProxy: env.bool('TRUST_PROXY', false),
     trustProxyFrom: parseProxyPeers(env),
     trustProxyHeader: parseProxyHeader(env),

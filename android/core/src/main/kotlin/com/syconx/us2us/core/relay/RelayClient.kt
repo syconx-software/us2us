@@ -53,6 +53,9 @@ class RegisteredAccount(val accountId: AccountId, val authToken: AuthToken)
  * connection pool and TLS session cache, so the relay cannot tie them to an authenticated
  * connection or a resumed TLS session.
  *
+ * Every request, anonymous ones and the WebSocket upgrade included, carries the client generation
+ * ([CLIENT_GENERATION], §2.2): the same value from every up-to-date app, so it links nothing.
+ *
  * Instances are cheap and immutable; [withAuthToken] derives an authenticated client that shares
  * both pools. All calls are main-safe suspend functions. Bodies are never logged, and responses are
  * read with size limits, so a misbehaving relay cannot exhaust the phone's memory.
@@ -150,8 +153,7 @@ class RelayClient private constructor(
      *   when the relay refused [newToken] and changed nothing.
      */
     suspend fun rotateAuthToken(newToken: AuthToken, authenticatingWith: AuthToken): AuthToken {
-        val request = Request.Builder()
-            .url(url("v1", "accounts", "me", "token"))
+        val request = request(url("v1", "accounts", "me", "token"), auth = false)
             .header(AUTH_HEADER, authenticatingWith.headerValue)
             .post(json(TokenRotationRequest(newToken.toBytes())))
             .build()
@@ -223,7 +225,7 @@ class RelayClient private constructor(
         val url = url("v1", "messages", recipient.toString()) {
             if (ephemeral) addQueryParameter("ephemeral", "1")
         }
-        val builder = Request.Builder().url(url).put(envelope.toRequestBody(OCTET_STREAM))
+        val builder = request(url, auth = false).put(envelope.toRequestBody(OCTET_STREAM))
         when (authorization) {
             is DeliveryAuthorization.WithAccessKey -> builder.header("X-Access-Key", authorization.accessKey.headerValue)
             is DeliveryAuthorization.WithProofOfWork -> builder.header("X-PoW", authorization.solution.headerValue)
@@ -310,7 +312,7 @@ class RelayClient private constructor(
     ): Long {
         require(offset >= 0) { "offset must not be negative" }
         require(maxBytes >= 0) { "maxBytes must not be negative" }
-        val builder = Request.Builder().url(url("v1", "media", Base64Url.encode(mediaId))).get()
+        val builder = request(url("v1", "media", Base64Url.encode(mediaId)), auth = false).get()
         if (offset > 0) builder.header("Range", "bytes=$offset-")
         return anonymousHttp.newCall(builder.build()).await().use { response ->
             response.throwIfError()
@@ -345,8 +347,7 @@ class RelayClient private constructor(
 
     /** Deletes a blob; recipients do this right after a successful download (§4.9). */
     suspend fun deleteMedia(mediaId: ByteArray, deleteToken: ByteArray) {
-        val request = Request.Builder()
-            .url(url("v1", "media", Base64Url.encode(mediaId)))
+        val request = request(url("v1", "media", Base64Url.encode(mediaId)), auth = false)
             .header("X-Delete-Token", Base64Url.encode(deleteToken))
             .delete()
             .build()
@@ -410,8 +411,9 @@ class RelayClient private constructor(
             configure()
         }.build()
 
+    /** The start of every request this client makes: [url], the client generation (§2.2) and, with [auth], the token. */
     private fun request(url: HttpUrl, auth: Boolean = true): Request.Builder {
-        val builder = Request.Builder().url(url)
+        val builder = Request.Builder().url(url).header(CLIENT_GENERATION_HEADER, CLIENT_GENERATION.toString())
         if (auth) {
             val token = checkNotNull(authToken) { "this endpoint needs an authenticated RelayClient" }
             builder.header(AUTH_HEADER, token.headerValue)
@@ -454,6 +456,17 @@ class RelayClient private constructor(
     companion object {
         const val DEFAULT_URL = "https://relay.us2us.app"
         const val AUTH_HEADER = "X-Auth-Token"
+
+        /**
+         * The client generation sent with every request (PROTOCOL.md §2.2). A protocol constant
+         * shared with iOS (`RelayClient.clientGeneration`), not the app's version: it is raised on
+         * both platforms together, and only when the relay is meant to stop serving the apps
+         * released before it (`426 app_update_required`). An ordinary release does not change it.
+         */
+        const val CLIENT_GENERATION = 2
+
+        /** The header that carries [CLIENT_GENERATION] (§2.2). */
+        const val CLIENT_GENERATION_HEADER = "X-Us2us-Generation"
 
         /** Upper bound for fetch `limit` and for one ack request (§4.6). */
         const val MAX_BATCH = 500

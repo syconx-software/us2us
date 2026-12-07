@@ -45,6 +45,7 @@ class RuntimeStringsTest {
         assertEquals("tr:LINE_OFFLINE", ConnectionStatus.Offline.line(strings))
         assertEquals("tr:LINE_WAITING_FOR_NETWORK", ConnectionStatus.WaitingForNetwork.line(strings))
         assertEquals("tr:LINE_REVOKED", ConnectionStatus.Revoked.line(strings))
+        assertEquals("tr:LINE_UPDATE_REQUIRED", ConnectionStatus.UpdateRequired.line(strings))
         assertTrue(ConnectionStatus.Open.isConnected && ConnectionStatus.Syncing.isConnected)
         assertTrue(!ConnectionStatus.Connecting.isConnected && !ConnectionStatus.Retrying(Instant.EPOCH).isConnected)
     }

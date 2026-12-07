@@ -218,6 +218,7 @@ struct ConnectionStatusLine: View {
                 case .closed: Text("chats.line.closed")
                 case .revoked: Text("chats.line.revoked")
                 case .suspended: Text("suspended.line", table: .suspension)
+                case .updateRequired: Text("chats.line.update")
                 }
             }
             .u2Font(.monoMeta)

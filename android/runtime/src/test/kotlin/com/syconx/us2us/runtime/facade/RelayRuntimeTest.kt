@@ -9,6 +9,8 @@ import com.syconx.us2us.core.contacts.ContactState
 import com.syconx.us2us.core.messenger.TokenRefusedException
 import com.syconx.us2us.core.messenger.TokenRotationPendingException
 import com.syconx.us2us.core.profile.ProfilePicture
+import com.syconx.us2us.core.relay.RelayClient
+import com.syconx.us2us.core.relay.RelayException
 import com.syconx.us2us.core.testing.FakeRelay
 import com.syconx.us2us.core.testing.TestClient
 import com.syconx.us2us.core.username.Username
@@ -16,8 +18,10 @@ import com.syconx.us2us.core.vault.WrongBackupPasswordException
 import com.syconx.us2us.runtime.engine.MessageBody
 import com.syconx.us2us.runtime.engine.MessagingBackend
 import com.syconx.us2us.runtime.engine.MessagingEngine
+import com.syconx.us2us.runtime.engine.OutgoingStatus
 import com.syconx.us2us.runtime.net.Backoff
 import com.syconx.us2us.runtime.net.ConnectionStatus
+import com.syconx.us2us.runtime.net.UpdateRequirement
 import com.syconx.us2us.runtime.storage.LocalStorage
 import com.syconx.us2us.runtime.storage.PlainSqlDriver
 import com.syconx.us2us.runtime.support.AppPhase
@@ -35,6 +39,7 @@ import com.syconx.us2us.runtime.vault.VaultController
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.junit.After
@@ -74,18 +79,21 @@ class RelayRuntimeTest {
         relay.close()
     }
 
-    private inner class Phone(root: File, backends: BackendFactory = RelayBackendFactory(relay.url)) {
+    private inner class Phone(root: File, backends: BackendFactory? = null) {
+        /** What this phone's requests learn about its generation (§2.2), as its process holds it. */
+        val updates = UpdateRequirement()
         val main = Executors.newSingleThreadExecutor { Thread(it, "phone-main") }.asCoroutineDispatcher()
         val environment = RuntimeEnvironment(
             directories = AppDirectories(File(root, "app")),
             secureItems = InMemorySecureItemStore(),
             biometrics = NoBiometrics,
-            backends = backends,
+            backends = backends ?: RelayBackendFactory(relay.url, updates),
             clock = SystemRuntimeClock,
             vault = VaultController.Configuration(iterations = 1000),
             engine = MessagingEngine.Configuration(presenceReplyDelay = Duration.ZERO),
             reconnectBackoff = Backoff(base = 200.milliseconds, cap = 1.seconds, floor = 100.milliseconds),
             storage = StorageOpener { layout, key, now -> key.withDataKey { LocalStorage.open(layout, it, now, PlainSqlDriver) } },
+            updates = updates,
         )
         val runtime: AppRuntime = runBlocking {
             withContext(main) {
@@ -419,6 +427,96 @@ class RelayRuntimeTest {
         assertEquals(LockState.UNLOCKED, phone.runtime.lockState.value)
         assertEquals(selin, phone.runtime.ownAccountId)
         eventually { phone.runtime.connection.value == ConnectionStatus.Open }
+    }
+
+    /**
+     * §2.2 during onboarding: a relay that no longer serves this version registers and restores
+     * nothing, and the whole app learns why. Nothing changed on the relay: once it serves this
+     * version again, the same backup restores.
+     */
+    @Test
+    fun aRelayThatNoLongerServesThisAppStopsOnboardingAndSaysWhy() = runBlocking {
+        val (selin, file) = backedUpAccount()
+        relay.minimumClientGeneration = RelayClient.CLIENT_GENERATION + 1
+        val phone = Phone(temporary.newFolder())
+        assertFalse(phone.runtime.updateRequired.value)
+        try {
+            phone.runtime.createAccount("deniz_k", "Deniz", CODE, CODE)
+            fail("a refused registration creates nothing")
+        } catch (e: RelayException) {
+            assertTrue(e.isUpdateRequired)
+        }
+        assertTrue(phone.runtime.updateRequired.value)
+        assertEquals(LockState.NEEDS_SETUP, phone.runtime.lockState.value)
+
+        val restoring = Phone(temporary.newFolder())
+        try {
+            restoring.runtime.restore(file, PASSWORD, NEW_CODE, NEW_CODE)
+            fail("a refused restore changes nothing")
+        } catch (e: RelayException) {
+            assertTrue(e.isUpdateRequired)
+        }
+        assertTrue(restoring.runtime.updateRequired.value)
+        assertEquals(LockState.NEEDS_SETUP, restoring.runtime.lockState.value)
+        assertFalse("nothing kept", restoring.runtime.vault.hasVault)
+
+        relay.minimumClientGeneration = RelayClient.CLIENT_GENERATION
+        val updated = Phone(temporary.newFolder())
+        updated.runtime.restore(file, PASSWORD, NEW_CODE, NEW_CODE)
+        assertEquals(selin, updated.runtime.ownAccountId)
+        assertFalse(updated.runtime.updateRequired.value)
+    }
+
+    /**
+     * §2.2 with the account open: the relay stops serving this version while the line is up. The
+     * send it refuses stays queued for the new version, the line closes for good, and neither the
+     * lock nor the unlock tries it again.
+     */
+    @Test
+    fun aRelayThatStopsServingThisAppClosesTheLineForGoodAndKeepsTheQueue() = runBlocking {
+        coroutineScope {
+            val phone = Phone(temporary.newFolder())
+            phone.runtime.createAccount("selin_n", "Selin", CODE, CODE)
+            eventually { phone.runtime.connection.value == ConnectionStatus.Open }
+            val selin = phone.runtime.ownAccountId!!
+            val alice = TestClient.register(relay.url, "alice", this)
+            alice.awaitUpToDate()
+            alice.messenger.findByUsername("selin_n")
+            alice.messenger.sendText(selin, "merhaba selin")
+            eventually(message = "request listed") { phone.runtime.requests.value.any { it.id == alice.accountId } }
+            phone.runtime.acceptRequest(alice.accountId)
+            alice.next { it.content.hasControl() && it.content.control.hasAccessKey() }
+            alice.job.cancelAndJoin()
+
+            relay.minimumClientGeneration = RelayClient.CLIENT_GENERATION + 1
+            assertFalse(phone.runtime.updateRequired.value)
+            val text = MessageBody.Text("güncellemeden sonra")
+            phone.runtime.sendText("güncellemeden sonra", alice.accountId)
+            eventually(message = "line closed for good") { phone.runtime.connection.value == ConnectionStatus.UpdateRequired }
+            assertTrue(phone.runtime.updateRequired.value)
+            phone.runtime.openConversation(alice.accountId)
+            eventually { phone.runtime.openMessages.value.any { it.body == text } }
+            assertEquals(OutgoingStatus.SENDING, phone.runtime.openMessages.value.single { it.body == text }.status)
+
+            val upgrades = relay.requests.count { it == "GET /v1/ws" }
+            phone.runtime.lockNow()
+            phone.runtime.unlock(CODE)
+            delay(500.milliseconds)
+            assertEquals(ConnectionStatus.UpdateRequired, phone.runtime.connection.value)
+            assertEquals("no new attempt at the line", upgrades, relay.requests.count { it == "GET /v1/ws" })
+            phone.runtime.openConversation(alice.accountId)
+            eventually { phone.runtime.openMessages.value.any { it.body == text && it.status == OutgoingStatus.SENDING } }
+
+            // Community polls and sends stop with the line (as on iOS): the relay is not asked.
+            val communityRequests = relay.requests.count { "/v1/communities" in it }
+            try {
+                phone.runtime.withCommunities { it.sync() }
+                fail("no community work once an update is required")
+            } catch (e: RuntimeException) {
+                assertEquals(RuntimeError.UpdateRequired, e.error)
+            }
+            assertEquals(communityRequests, relay.requests.count { "/v1/communities" in it })
+        }
     }
 
     /** 4.2's picture of a search result through the runtime: kept for a minute, forgotten with the lock. */

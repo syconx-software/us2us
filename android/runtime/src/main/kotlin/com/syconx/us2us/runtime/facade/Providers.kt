@@ -23,6 +23,7 @@ import com.syconx.us2us.runtime.engine.MessagingBackend
 import com.syconx.us2us.runtime.engine.MessengerBackend
 import com.syconx.us2us.runtime.engine.ReceiveGuardedContactStore
 import com.syconx.us2us.runtime.net.NetworkPolicy
+import com.syconx.us2us.runtime.net.UpdateRequirement
 import com.syconx.us2us.runtime.storage.AccountBackupService
 import com.syconx.us2us.runtime.storage.LocalStorage
 import kotlinx.coroutines.Dispatchers
@@ -147,10 +148,14 @@ interface BackendFactory {
     suspend fun checkBackup(backup: AccountBackupFile)
 }
 
-/** The production backend factory: one `RelayClient` per account, built by [NetworkPolicy]. */
-class RelayBackendFactory(private val relayUrl: String) : BackendFactory {
+/**
+ * The production backend factory: one `RelayClient` per account, built by [NetworkPolicy]. A `426`
+ * that any of their requests gets (PROTOCOL.md §2.2), registration and restore included, raises
+ * [updates].
+ */
+class RelayBackendFactory(private val relayUrl: String, private val updates: UpdateRequirement? = null) : BackendFactory {
     /** Refuses an insecure URL at once rather than at the first request. */
-    private fun client(): RelayClient = NetworkPolicy.makeRelayClient(relayUrl)
+    private fun client(): RelayClient = NetworkPolicy.makeRelayClient(relayUrl, updates)
 
     private fun configuration(storage: LocalStorage) = MessengerConfig(
         // Attachment blobs are staged in the storage's own staging directory, emptied on every lock.

@@ -704,8 +704,9 @@ actor CommunityEngine {
 
     /// A relay answer that will not change on retry (4xx other than 408/429).
     static func isDefinite(_ failure: RelayError) -> Bool {
-        // A suspension can be lifted (§4.3): nothing is forgotten for it.
-        guard !failure.isAccountSuspended else { return false }
+        // A suspension can be lifted (§4.3), and an update of the app ends a
+        // refusal of its version (§2.2): nothing is forgotten for either.
+        guard !failure.isAccountSuspended, !failure.isAppUpdateRequired else { return false }
         if case .server(let status, _, _) = failure { return (400..<500).contains(status) && status != 408 }
         return false
     }
@@ -1167,8 +1168,9 @@ actor CommunityEngine {
                     }
                     staleCommunities.insert(item.communityId)
                     pass.states[item.communityId] = nil; pass.unavailable.insert(item.communityId)
-                case .server(403, .accountSuspended?, _):
-                    // This account is suspended (§4.3): everything stays queued.
+                case .server(403, .accountSuspended?, _), .server(426, _, _):
+                    // This account is suspended (§4.3), or this version of the
+                    // app is no longer served (§2.2): everything stays queued.
                     pass.note(.offline)
                     return resealNeeded
                 case .server(let status, _, _) where (400..<500).contains(status) && status != 408:

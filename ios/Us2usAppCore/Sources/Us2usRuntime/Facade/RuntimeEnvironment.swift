@@ -16,13 +16,18 @@ public struct RuntimeEnvironment: Sendable {
     public var gracePeriod: TimeInterval
     /// Watch the network path to reconnect at once when it returns.
     public var watchesNetworkPath: Bool
+    /// Raised when the relay no longer serves this app (PROTOCOL.md §2.2).
+    /// The relay clients of `backends` raise it (production:
+    /// ``RelayBackendFactory`` with the same one); the runtime raises it too
+    /// when the WebSocket is refused, and stops connecting once it is.
+    public var updates: UpdateRequirement
 
     public init(
         directories: AppDirectories, secureItems: any SecureItemStore, biometrics: any BiometricKeyProtecting,
         backends: any BackendFactory, clock: any RuntimeClock = SystemClock(),
         vault: VaultController.Configuration = VaultController.Configuration(),
         engine: MessagingEngine.Configuration = MessagingEngine.Configuration(), reconnectBackoff: Backoff = Backoff(),
-        gracePeriod: TimeInterval = 30, watchesNetworkPath: Bool = true
+        gracePeriod: TimeInterval = 30, watchesNetworkPath: Bool = true, updates: UpdateRequirement = UpdateRequirement()
     ) {
         self.directories = directories
         self.secureItems = secureItems
@@ -34,16 +39,19 @@ public struct RuntimeEnvironment: Sendable {
         self.reconnectBackoff = reconnectBackoff
         self.gracePeriod = gracePeriod
         self.watchesNetworkPath = watchesNetworkPath
+        self.updates = updates
     }
 
     /// The app's environment: files under Application Support (complete
     /// protection, no backups), the Keychain (`WhenUnlockedThisDeviceOnly`,
     /// never synchronized), the Secure Enclave, and the production relay.
     public static func production(relayURL: URL = RelayClient.productionURL) throws -> RuntimeEnvironment {
-        RuntimeEnvironment(
+        let updates = UpdateRequirement()
+        return RuntimeEnvironment(
             directories: try AppDirectories.standard(), secureItems: KeychainItemStore(),
             biometrics: SecureEnclaveBiometricProtector(),
-            backends: RelayBackendFactory(relayURL: try NetworkPolicy.validatedRelayURL(relayURL)))
+            backends: RelayBackendFactory(relayURL: try NetworkPolicy.validatedRelayURL(relayURL), updates: updates),
+            updates: updates)
     }
 }
 
