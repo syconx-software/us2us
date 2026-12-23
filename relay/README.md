@@ -373,7 +373,7 @@ recorded below. `scripts/deploy-relay.sh` runs it before it uploads
 anything, so a new advisory stops the deploy (`US2US_SKIP_AUDIT=1` skips the
 check, e.g. while the registry cannot be reached).
 
-None of the advisories handled here reaches the running relay:
+None of the advisories overridden or ignored below reaches the running relay:
 `.output/server` holds only mysql2, drizzle-orm and their dependencies. They
 are in the build and development tools that `pnpm install` puts next to it,
 on older production releases too. The runtime-only deployment tool now keeps
@@ -399,6 +399,16 @@ range, so it does nothing once upstream requires a fixed version:
 | `ws@>=8.0.0 <8.23.0` → 8.23.1 | GHSA-37g9-w4hg-h9qr | Reached only through @nuxt/devtools, which is off; the ws package is not in `.output/server` (the relay's WebSocket code comes bundled with crossws, which pnpm audit does not see) | @nuxt/devtools depends on ws ≥ 8.23.0 |
 | `terser@<5.51.3` → 5.51.4 | GHSA-6jpm-p5cq-9q44 | vite (vitest and the build) minifies our own sources at build time only | vite's dependants pull terser ≥ 5.51.3 |
 | `@mapbox/node-pre-gyp>tar@<8.0.2` → 8.1.3 | GHSA-25mm-r35j-6hgm, GHSA-9239-v992-p74f, GHSA-ph3c-p786-j4rp, GHSA-p96f-8xj2-g85p and the other tar ≤ 8.0.1 advisories (21 in all) | @vercel/nft loads node-pre-gyp only to locate native binaries (`lib/util/versioning.js`, `napi.js`); the commands that use tar (install, package) are loaded on demand and never run here, so the major version is not exercised | @mapbox/node-pre-gyp depends on tar ≥ 8.0.2 |
+| `vite@>=8.3.0 <8.3.7` → 8.3.7 | GHSA-p4f5-76q4-ffq7 | Concerns a vite development server that was opened to the network (`--host`); here vite builds the site and runs the tests, and it is not in `.output/server` | nuxt and vitest require vite ≥ 8.3.7 |
+| `semver@>=7.0.0 <7.8.6` → 7.8.6 | GHSA-rfgr-cjwv-66j6 | @mapbox/node-pre-gyp (through @vercel/nft) and @nuxt/devtools, which is off, parse only the version ranges of our own dependencies, at build time; not in `.output/server` | their dependants require semver ≥ 7.8.6 |
+| `semver@>=6.0.0 <6.3.2` → 6.3.2 | GHSA-rfgr-cjwv-66j6 | @babel/core and its helpers (nuxt's build) parse only their own version ranges, at build time; not in `.output/server` | @babel/core depends on semver ≥ 6.3.2 |
+
+mysql2 is the one package here that does run in the relay, so it is not
+overridden but pinned in `dependencies` and updated there. 3.25.0 fixes
+GHSA-f763-mv98-7rv9: values escaped by the driver could break out of a string
+on a MySQL server in the `NO_BACKSLASH_ESCAPES` SQL mode. A relay whose
+database does not use that mode (check `SELECT @@GLOBAL.sql_mode`; it is not
+in MySQL's default) was not affected.
 
 `pnpm.auditConfig.ignoreGhsas` lists advisories that have no fixed release
 and that our use cannot trigger:
