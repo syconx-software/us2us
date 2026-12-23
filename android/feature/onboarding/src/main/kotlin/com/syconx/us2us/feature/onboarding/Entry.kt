@@ -57,6 +57,8 @@ fun OnboardingFlow(entry: OnboardingEntry, onFinished: () -> Unit, modifier: Mod
             // 2.3 offers biometrics only when a strong one is enrolled; the fixtures' knob wins.
             biometry = { (messenger as? FixtureControls)?.biometry ?: DeviceBiometrics.enrolled(context) },
             onFinished = { finished() },
+            // Notifications are a setting of the phone: 7.1 › Bildirimler says that they stayed behind.
+            onRestored = { app.notifications.accountArrived() },
             onReturnToLock = { app.returnToLock() },
         ).also { flow ->
             when (entry) {

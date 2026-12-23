@@ -47,6 +47,10 @@ class PowSubmission(val token: String, val nonce: String)
 @Serializable
 class PowChallenge(val token: String, val difficulty: Int, val expiresAt: Long)
 
+/** Body of `PUT /v1/accounts/me/push` (§4.8): the Firebase installation ID this phone registered with. */
+@Serializable
+class NotificationAddressRequest(val address: String)
+
 @Serializable
 class RegistrationRequest(
     @Serializable(with = Base64UrlBytes::class) val usernameHash: ByteArray,

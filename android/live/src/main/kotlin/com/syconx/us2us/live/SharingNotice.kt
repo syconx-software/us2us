@@ -136,10 +136,11 @@ class ForegroundSharingNotice(private val platform: LivePlatform) : SharingNotic
 }
 
 /**
- * Whether the share's notice can be seen, and the share sheet's request for it. Without it a share
- * runs while the app is in front and stops when the app leaves ([LiveLocationSharing.appLeft]).
+ * Whether a notification on [channel] can be seen, and the request for it: the live-location
+ * notice's (without it a share runs while the app is in front and stops when the app leaves,
+ * [LiveLocationSharing.appLeft]) and “Yeni mesaj var”'s ([FirebaseNotificationGateway]).
  */
-class NotificationAccess(private val platform: LivePlatform) {
+class NotificationAccess(private val platform: LivePlatform, private val channel: String = LiveSharingService.CHANNEL_ID) {
     private val context: Context get() = platform.context
     private val preferences = context.getSharedPreferences(LIVE_PREFERENCES, Context.MODE_PRIVATE)
 
@@ -151,8 +152,12 @@ class NotificationAccess(private val platform: LivePlatform) {
     fun canBeSeen(): Boolean {
         val notifications = context.getSystemService(NotificationManager::class.java) ?: return false
         if (!notifications.areNotificationsEnabled()) return false
-        return notifications.getNotificationChannel(LiveSharingService.CHANNEL_ID)?.importance != NotificationManager.IMPORTANCE_NONE
+        return notifications.getNotificationChannel(channel)?.importance != NotificationManager.IMPORTANCE_NONE
     }
+
+    /** Android 13+ has not put its question yet: nothing was refused, in the app or in the settings. */
+    fun isUndecided(): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !isGranted() && !preferences.getBoolean(ASKED_KEY, false)
 
     /**
      * “Bildirimlere izin ver”: the system's question over the activity in front (Android 13+), as

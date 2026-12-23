@@ -453,6 +453,24 @@ class MessagingEngine(
 
     suspend fun updateUserSettings(change: (UserSettings) -> UserSettings) = serialized { updateUserSettingsNow(change) }
 
+    /** The notification address the relay last stored for this phone (§4.8); `null` while notifications are off. */
+    suspend fun notificationAddress(): String? = serialized { runtime.notificationAddress }
+
+    /**
+     * Stores [address] (the Firebase installation ID this phone registered with) on the relay and,
+     * if they were off, turns notifications on and tells the accepted contacts (§8.7). Nothing is
+     * sent for the address the relay already has. Nothing stays half-on: the setting changes only
+     * after the relay answered, so a failure leaves everything as it was.
+     */
+    suspend fun registerNotificationAddress(address: String) = serialized { registerNotificationAddressNow(address) }
+
+    /**
+     * Turns notifications off: the relay forgets the address first, then the setting changes and
+     * the contacts are told. A failure leaves them on, so the user is never told "off" while the
+     * relay still holds the address.
+     */
+    suspend fun turnNotificationsOff() = serialized { turnNotificationsOffNow() }
+
     /** Changes our username on the relay (§3.3) and tells the contacts (§8.7). */
     suspend fun changeUsername(username: Username) = serialized { changeUsernameNow(username) }
 
@@ -615,12 +633,13 @@ class MessagingEngine(
     }
 
     /**
-     * The display name and presence setting live in the runtime state; a backend whose account
-     * keeps them too (it builds its own profile updates and the backup from it) is brought in line.
+     * The display name, the presence setting and whether notifications are on live in the runtime
+     * state; a backend whose account keeps them too (it builds its own profile updates and the
+     * backup from it) is brought in line.
      */
     internal suspend fun reconcileProfile() {
         try {
-            backend.updateProfile(settings.displayName, settings.presenceSharing)
+            backend.updateProfile(settings.displayName, settings.presenceSharing, settings.notifications)
         } catch (e: Exception) {
             if (e is kotlin.coroutines.cancellation.CancellationException) throw e
             RuntimeLog.messaging.info("profile not reconciled", e.logLabel)

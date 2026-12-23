@@ -176,6 +176,17 @@ class RelayClient private constructor(
     suspend fun setAccessKey(accessKey: AccessKey?) =
         executeNoContent(put(url("v1", "accounts", "me", "access-key"), json(AccessKeyRequest(accessKey?.hash()))))
 
+    /**
+     * Stores this phone's notification address (the Firebase installation ID it registered with)
+     * for the account, replacing any earlier one (§4.8). Only ever called after the user turned
+     * notifications on. A relay that sends no notifications answers `404`.
+     */
+    suspend fun setNotificationAddress(address: String) =
+        executeNoContent(put(url("v1", "accounts", "me", "push"), json(NotificationAddressRequest(address))))
+
+    /** Makes the relay forget the account's notification address (§4.8); succeeds whether or not it held one. */
+    suspend fun removeNotificationAddress() = executeNoContent(request(url("v1", "accounts", "me", "push")).delete().build())
+
     /** Irreversibly deletes the account, its keys, mailbox and uploaded media. */
     suspend fun deleteAccount() = executeNoContent(request(url("v1", "accounts", "me")).delete().build())
 
@@ -214,16 +225,21 @@ class RelayClient private constructor(
      * @param ephemeral deliver only if the recipient is connected right now, never store. Needs
      *   an access key; the relay answers identically whether or not the envelope was delivered,
      *   and silently drops it if the key is wrong.
+     * @param notify the envelope carries a message its recipient asked to be notified of (§4.8).
+     *   Sent only with an access key and never with [ephemeral]: a message request cannot make a
+     *   phone ring.
      */
     suspend fun sendEnvelope(
         recipient: AccountId,
         envelope: ByteArray,
         authorization: DeliveryAuthorization,
         ephemeral: Boolean = false,
+        notify: Boolean = false,
     ): SendReceipt {
         require(!ephemeral || authorization is DeliveryAuthorization.WithAccessKey) { "ephemeral sends need an access key" }
         val url = url("v1", "messages", recipient.toString()) {
             if (ephemeral) addQueryParameter("ephemeral", "1")
+            if (notify && !ephemeral && authorization is DeliveryAuthorization.WithAccessKey) addQueryParameter("notify", "1")
         }
         val builder = request(url, auth = false).put(envelope.toRequestBody(OCTET_STREAM))
         when (authorization) {

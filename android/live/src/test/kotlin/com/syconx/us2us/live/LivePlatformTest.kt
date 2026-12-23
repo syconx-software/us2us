@@ -81,15 +81,17 @@ class LivePlatformTest {
 
     /**
      * No network endpoint but the relay in the live service's sources (the iOS
-     * `noOtherNetworkEndpointsInTheSources`): the relay URL itself comes from the core.
+     * `noOtherNetworkEndpointsInTheSources`): the relay URL itself comes from the core. Firebase
+     * reaches Google from inside its own library, and only once notifications are turned on
+     * (PROTOCOL §4.8; `MessageNotificationsTest`).
      */
     @Test
     fun noOtherNetworkEndpointsInTheSources() {
         val root = generateSequence(File("").absoluteFile) { it.parentFile }.first { File(it, "src/main/kotlin").isDirectory || File(it, "live/src/main/kotlin").isDirectory }
         val sources = if (File(root, "src/main/kotlin").isDirectory) File(root, "src/main") else File(root, "live/src/main")
         val pattern = Regex("""https?://[A-Za-z0-9.\-]+[/A-Za-z0-9._\-]*""")
-        // The relay, and the manifest's XML namespace (a name, never fetched).
-        val allowed = listOf("https://relay.us2us.app", "http://schemas.android.com/apk/res/android")
+        // The relay, and the manifest's XML namespaces (names, never fetched).
+        val allowed = listOf("https://relay.us2us.app", "http://schemas.android.com/apk/res/android", "http://schemas.android.com/tools")
         val offenders = sources.walkTopDown().filter { it.isFile && it.extension in setOf("kt", "xml") }.flatMap { file ->
             pattern.findAll(file.readText()).map { it.value }.filter { found -> allowed.none { found.startsWith(it) } }.map { "${file.name}: $it" }
         }.toList()

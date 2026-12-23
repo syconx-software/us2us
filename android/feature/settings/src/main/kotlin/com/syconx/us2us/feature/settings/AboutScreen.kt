@@ -256,6 +256,7 @@ data class Licence(val id: String, val component: String, val kind: String, val 
             Licence(id = "libsignal", component = "libsignal", kind = "AGPL-3.0", resource = "LICENSE.libsignal"),
             Licence(id = "pqkit", component = "pqkit", kind = "MIT · Apache-2.0 · BSD-3-Clause · MPL-2.0", resource = "LICENSE.pqkit"),
             Licence(id = "jna", component = "JNA", kind = "Apache-2.0", resource = "LICENSE.jna"),
+            Licence(id = "firebase", component = "Firebase", kind = "Apache-2.0 · Android SDK License", resource = "LICENSE.firebase"),
         )
     }
 }

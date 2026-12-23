@@ -4,8 +4,11 @@ import android.icu.text.MeasureFormat
 import android.icu.util.Measure
 import android.icu.util.MeasureUnit
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -48,6 +51,8 @@ import com.syconx.us2us.ui.l10n.currentAppLocale
 import com.syconx.us2us.ui.motion.LocalReduceMotion
 import com.syconx.us2us.ui.motion.U2Motion
 import com.syconx.us2us.ui.motion.U2Timing
+import com.syconx.us2us.ui.motion.U2Transitions
+import com.syconx.us2us.ui.motion.u2TransitionBlur
 import com.syconx.us2us.ui.motion.u2Spec
 import com.syconx.us2us.ui.theme.U2Theme
 import com.syconx.us2us.ui.theme.u2InnerStroke
@@ -71,6 +76,7 @@ object SettingsTags {
     const val QR = "settings.qr"
     const val READ_RECEIPTS = "settings.readReceipts"
     const val BLOCKED = "settings.blocked"
+    const val NOTIFICATIONS = "settings.notifications"
     const val AVATAR_SEARCH = "settings.avatarSearch"
     const val AVATAR_SEARCH_FOOTNOTE = "settings.avatarSearch.footnote"
     const val FACE_ID = "settings.faceID"
@@ -103,6 +109,22 @@ object SettingsTags {
     const val PICKER_CARD = "picker.card"
 
     fun pickerOption(index: Int): String = "picker.option.$index"
+}
+
+// MARK: - Notices
+
+/** The place of a notice among the grouped cards (7.1, 7.1 › Bildirimler): it rises in and collapses away. */
+@Composable
+internal fun SettingsNoticeSlot(isShown: Boolean, content: @Composable () -> Unit) {
+    val state = U2Motion.resolve(U2Motion.state, LocalReduceMotion.current)
+    val rise = U2Transitions.rise()
+    AnimatedVisibility(
+        visible = isShown,
+        enter = rise.enter + expandVertically(state.spec()),
+        exit = rise.exit + shrinkVertically(state.spec()),
+    ) {
+        Box(Modifier.then(u2TransitionBlur(rise))) { content() }
+    }
 }
 
 // MARK: - Status bar fade

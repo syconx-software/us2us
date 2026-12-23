@@ -390,7 +390,16 @@ internal object Schema {
         """.trimIndent(),
     ))
 
-    val migrations: List<Migration> = listOf(v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13)
+    /**
+     * Notifications (PROTOCOL.md §4.8): what a contact last said in `ProfileUpdate.notify`, kept with
+     * the rest of its profile. Off for every contact until one says otherwise. The same step as
+     * iOS's schema v14.
+     */
+    val v14 = Migration(14, listOf(
+        "ALTER TABLE contacts ADD COLUMN notify INTEGER NOT NULL DEFAULT 0",
+    ))
+
+    val migrations: List<Migration> = listOf(v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14)
 
     val latestVersion: Int get() = migrations.maxOf { it.version }
 }

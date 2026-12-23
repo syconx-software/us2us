@@ -264,11 +264,12 @@ class ContactRepository internal constructor(private val tx: StorageTransaction)
         tx.requireWritable()
         update(
             account,
-            "username = ?, username_status = ?, display_name = ?, presence_sharing = ?, avatar = ?, profile_updated_at = ?",
+            "username = ?, username_status = ?, display_name = ?, presence_sharing = ?, notify = ?, avatar = ?, profile_updated_at = ?",
             profile.username?.value,
             profile.usernameStatus.raw,
             profile.displayName,
             profile.presenceSharing,
+            profile.notify,
             profile.picture?.toProto()?.toByteArray(),
             profile.updatedAt,
         )
@@ -367,7 +368,7 @@ class ContactRepository internal constructor(private val tx: StorageTransaction)
         update(
             account,
             """
-            username = NULL, username_status = 'unchecked', display_name = NULL, presence_sharing = 0,
+            username = NULL, username_status = 'unchecked', display_name = NULL, presence_sharing = 0, notify = 0,
             avatar = NULL, profile_updated_at = 0, their_access_key = NULL, our_access_key_sent = NULL,
             profile_sent_at = NULL, state_before_block = NULL
             """.trimIndent(),
@@ -414,6 +415,7 @@ class ContactRepository internal constructor(private val tx: StorageTransaction)
             usernameStatus = usernameStatus(row.text("username_status")) ?: UsernameStatus.UNCHECKED,
             displayName = row.text("display_name"),
             presenceSharing = row.bool("presence_sharing"),
+            notify = row.bool("notify"),
             // Checked again on the way out: anything malformed is the initial letter.
             picture = row.blob("avatar")?.let(ProfilePicture::parse),
             updatedAt = row.long("profile_updated_at") ?: 0,
@@ -434,6 +436,6 @@ class ContactRepository internal constructor(private val tx: StorageTransaction)
 
 internal object ContactRows {
     const val COLUMNS = """account, request_state, state_before_block, username, username_status, display_name,
-        presence_sharing, avatar, profile_updated_at, their_access_key, our_access_key_sent,
+        presence_sharing, notify, avatar, profile_updated_at, their_access_key, our_access_key_sent,
         profile_sent_at, pending_forget, created_at"""
 }

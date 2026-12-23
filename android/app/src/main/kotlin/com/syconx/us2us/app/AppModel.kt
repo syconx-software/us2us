@@ -11,10 +11,13 @@ import com.syconx.us2us.domain.DevicePreferencesSnapshot
 import com.syconx.us2us.domain.DesignClock
 import com.syconx.us2us.domain.MessengerScenePhase
 import com.syconx.us2us.domain.MessengerService
+import com.syconx.us2us.domain.NotificationsModel
 import com.syconx.us2us.domain.ProtectedPreviewFiles
 import com.syconx.us2us.domain.ThemePreference
 import com.syconx.us2us.domain.VoiceRecordingFiles
+import com.syconx.us2us.domain.harness.FixtureControls
 import com.syconx.us2us.domain.harness.HarnessUiState
+import com.syconx.us2us.domain.harness.MemoryNotificationPreferences
 import com.syconx.us2us.domain.nav.AppRoute
 import com.syconx.us2us.domain.nav.LaunchConfig
 import com.syconx.us2us.domain.nav.OnboardingEntry
@@ -66,6 +69,7 @@ class AppModel(
 
     override val clock: DesignClock
     override val messenger: MessengerService
+    override val notifications: NotificationsModel
     override val router = U2Router<AppRoute>()
 
     override var phase: Phase by mutableStateOf(Phase.Onboarding)
@@ -146,6 +150,13 @@ class AppModel(
         this.messenger.connectDevicePreferences {
             DevicePreferencesSnapshot(preferences.theme.raw, preferences.language.raw, preferences.keepScreenOn)
         }
+        notifications = NotificationsModel(
+            registrar = this.messenger,
+            // The design's data never touches what this phone keeps about a real registration.
+            preferences = if (this.messenger is FixtureControls) MemoryNotificationPreferences() else preferences,
+            gateway = services.notificationGateway(this.messenger),
+            scope = scope,
+        )
 
         // The live service decides the start: onboarding without an account, otherwise the lock,
         // at every launch.
@@ -153,8 +164,9 @@ class AppModel(
         if (messenger == null && !usesFixtures) {
             val hasAccount = this.messenger.hasAccount.value
             start = if (hasAccount) StartScreen.Locked else StartScreen.Welcome
-            // No account: nothing of an earlier account's acknowledgements stays.
-            if (!hasAccount) preferences.hasAcknowledgedSaveNotice = false
+            // No account (a fresh start, or a wipe the app did not live to finish): nothing of an
+            // earlier account's acknowledgements stays, nor its registration for notifications.
+            if (!hasAccount) forgetAccountPreferences()
         }
 
         // Debug: the route's harness says where its state starts and what it needs.
@@ -247,6 +259,8 @@ class AppModel(
     fun sceneDidBecomeActive() {
         guard.resumed()
         messenger.scenePhaseChanged(MessengerScenePhase.Active)
+        // What “Yeni mesaj var” announced is here: it leaves the lock screen.
+        notifications.appBecameActive()
         // Back without having been in the background: dissolve the cover.
         if (overlay == Overlay.PrivacyCover && !lockIsDue) dismissOverlay()
     }
@@ -260,6 +274,7 @@ class AppModel(
      * with the content complete underneath.
      */
     override fun didUnlock() {
+        scope.launch { notifications.didUnlock() }
         if (phase != Phase.Locked) {
             dismissOverlay()
             return
@@ -289,6 +304,7 @@ class AppModel(
     /** 2.3 “Kurulumu tamamla” succeeded: the root is replaced with 4.1 (cross-fade 0.5 s). */
     override fun didFinishOnboarding() {
         applyTransferredPreferences()
+        scope.launch { notifications.didUnlock() }
         router.setPath(emptyList())
         onboardingEntry = OnboardingEntry.Welcome
         isLeavingOnboarding = true
@@ -312,10 +328,11 @@ class AppModel(
     /**
      * The account on this phone went (erased, wiped after wrong codes, replaced by a restore): what
      * the app keeps about it outside the vault goes too; the next account is told again before its
-     * first save (PROTOCOL §8.4).
+     * first save (PROTOCOL §8.4), and this phone's registration for notifications is deleted (§4.8).
      */
     override fun forgetAccountPreferences() {
         preferences.hasAcknowledgedSaveNotice = false
+        notifications.accountGone()
     }
 
     /**

@@ -21,6 +21,11 @@ class Us2usApplication : Application() {
     var model: AppModel? = null
         private set
 
+    override fun onCreate() {
+        super.onCreate()
+        services.resumeNotifications()
+    }
+
     /**
      * The app model, made the first time an activity asks for it with the [config] of the intent that
      * started the process; later calls (recreated activities, new intents) get the same one.

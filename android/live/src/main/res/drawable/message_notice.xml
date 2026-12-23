@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The status bar icon of “Yeni mesaj var”: the app's line mark (two rings and the line between
+     them), in the geometry of the launcher's monochrome icon. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="56"
+    android:viewportHeight="56">
+    <group
+        android:translateX="-26"
+        android:translateY="-26">
+        <path
+            android:pathData="M31.8,54a5.4,5.4 0,1 1,10.8,0a5.4,5.4 0,1 1,-10.8,0"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="3.6" />
+        <path
+            android:pathData="M65.4,54a5.4,5.4 0,1 1,10.8,0a5.4,5.4 0,1 1,-10.8,0"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="3.6" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M44.4,52.2h19.2v3.6h-19.2z" />
+    </group>
+</vector>

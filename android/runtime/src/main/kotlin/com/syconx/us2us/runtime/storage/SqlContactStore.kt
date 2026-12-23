@@ -60,6 +60,7 @@ class SqlContactStore internal constructor(
                 contact.usernameStatus.raw,
                 contact.displayName,
                 contact.presenceSharing,
+                contact.notify,
                 contact.picture?.toProto()?.toByteArray(),
                 profileUpdatedAt,
                 contact.theirAccessKey?.toBytes(),
@@ -81,9 +82,9 @@ class SqlContactStore internal constructor(
                 connection.run(
                     """
                     INSERT INTO contacts (request_state, state_before_block, username, username_status, display_name,
-                        presence_sharing, avatar, profile_updated_at, their_access_key, our_access_key_sent,
+                        presence_sharing, notify, avatar, profile_updated_at, their_access_key, our_access_key_sent,
                         profile_sent_at, account, created_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """.trimIndent(),
                     *values,
                     contact.accountId.toBytes(),
@@ -93,7 +94,7 @@ class SqlContactStore internal constructor(
                 connection.run(
                     """
                     UPDATE contacts SET request_state = ?, state_before_block = ?, username = ?, username_status = ?,
-                        display_name = ?, presence_sharing = ?, avatar = ?, profile_updated_at = ?, their_access_key = ?,
+                        display_name = ?, presence_sharing = ?, notify = ?, avatar = ?, profile_updated_at = ?, their_access_key = ?,
                         our_access_key_sent = ?, profile_sent_at = ?
                     WHERE account = ?
                     """.trimIndent(),
@@ -126,6 +127,7 @@ class SqlContactStore internal constructor(
             accessKeyShared = row.blob("our_access_key_sent") != null,
             displayName = row.text("display_name"),
             presenceSharing = row.bool("presence_sharing"),
+            notify = row.bool("notify"),
             profileShared = row.long("profile_sent_at") != null,
             usernameStatus = usernameStatus(row.text("username_status")) ?: UsernameStatus.UNCHECKED,
             picture = row.blob("avatar")?.let(ProfilePicture::parse),

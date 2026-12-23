@@ -361,6 +361,34 @@ dependencies {
   interfaces, records, exception constructors); protobuf-javalite, OkHttp and
   kotlinx.serialization ship their own consumer rules. Check a minified release build with the
   live test anyway.
+* **Notifications are optional and off by default** (PROTOCOL.md §4.8, §5.4;
+  `docs/copy/notifications.md`). The app receives while open. Only when the user turns them on in
+  7.1 › Bildirimler (`NotificationsModel` in `:domain`, the page in `feature/settings`), after the
+  sheet that says who then sees what, does the phone ask for the permission, start Firebase
+  (`FirebaseNotificationGateway` in `:live`), register by Firebase installation ID (a registration
+  token on Google Play services older than 26.12), store that address on the relay
+  (`RelayClient.setNotificationAddress`) and tell its contacts (`ProfileUpdate.notify`). The relay
+  then sends one fixed “Yeni mesaj var”, with no sender and no content; Firebase shows it from
+  `push_new_message` in the channel `messages`, and `MessageNotificationService` handles no data.
+  The channel plays the app's own sound (`live/src/main/res/raw/new_message.wav`, written by
+  `ios/design/sounds/generate.py`), not the phone's default.
+  * *Nothing of Firebase runs before that.* Its init provider is removed and its receiver disabled
+    in `live/src/main/AndroidManifest.xml`; the receiver is enabled only while this phone is
+    registered, and `Us2usApplication` starts Firebase at launch only when the phone holds a
+    registration (`AppPreferences.holdsNotificationRegistration`). Auto-init, notification
+    delegation and delivery-metrics export are off. Turning off deletes the address on the relay
+    first, then the Firebase registration and installation; so do erasing the account and a wipe.
+  * *The Firebase project is not in the repository.* A build takes its four values (app ID,
+    sender ID, API key, project ID) as `U2_FIREBASE_APP_ID`, `U2_FIREBASE_SENDER_ID`,
+    `U2_FIREBASE_API_KEY` and `U2_FIREBASE_PROJECT_ID`, from `android/firebase.local.properties`
+    (git-ignored) or from the environment; they become `BuildConfig.FIREBASE_*`. A build without them offers no notifications (the page says “Bu
+    sürümde bildirimler kullanılamıyor”), and so does a phone without Google Play services.
+  * *What it adds to the app:* `firebase-messaging` with Google Play services client libraries
+    (the latter are not open source: Android Software Development Kit License; the licences are
+    shown in the app, `LICENSE.firebase.txt` in `feature/settings` assets) and the permission
+    `com.google.android.c2dm.permission.RECEIVE`. Their hashes are in
+    `gradle/verification-metadata.xml` for the debug build; after changing the Firebase version,
+    write them again with `--write-verification-metadata sha256` for the release tasks as well.
 * **Device secret:** implement `DeviceSecretProvider` with an Android Keystore AES-GCM key
   (`setUnlockedDeviceRequired(true)`, not exportable) that wraps 32 random bytes stored in
   app-private storage. Never include it in backups (`android:allowBackup="false"`).
@@ -423,6 +451,14 @@ ve uygulamanın kendi hesap yedeğini (`account.brpb`, rastgele üretilen `backu
 Geri yükleme sırasında yenilenen kimlik doğrulama jetonu, mesajlaşma devam etmeden önce yedeğe
 yazılır; kişi değişiklikleri birkaç saniye içinde toplu olarak yazılır. Yedek başka bir kullanıcı
 adına aitse bot başlamaz. Sunucuya kurulum: `scripts/deploy-bot.sh` (`scripts/README.md`).
+
+**Bildirimler** isteğe bağlıdır ve kapalı gelir (PROTOCOL.md §4.8). Kullanıcı 7.1 › Bildirimler'de,
+kimin ne göreceğini okuduktan sonra açmadıkça Firebase'in hiçbir parçası çalışmaz; açınca telefon
+Firebase'e kaydolur, adresini sunucumuza bildirir ve yalnızca “Yeni mesaj var” yazan tek bir
+bildirim alır. Firebase projesinin dört değeri depoda durmaz: derleme onları
+`android/firebase.local.properties` dosyasından (git dışında) ya da `U2_FIREBASE_*` ortam
+değişkenlerinden alır; değerler yoksa uygulama bildirim sunmaz. Ayrıntı yukarıda, “In the Android
+app” başlığında.
 
 **Neler var:**
 

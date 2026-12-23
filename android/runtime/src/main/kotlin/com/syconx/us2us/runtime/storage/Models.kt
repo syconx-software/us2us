@@ -80,6 +80,8 @@ data class ContactProfile(
     val displayName: String? = null,
     /** The contact shares "active now" status; false until its first `ProfileUpdate` (§8.6). */
     val presenceSharing: Boolean = false,
+    /** The contact turned notifications on and asks for `notify=1` on the messages sent to it (§4.8); false until a `ProfileUpdate` says so. */
+    val notify: Boolean = false,
     /** The contact's last `ProfileUpdate.profile_avatar` (§8.9), checked when it arrived; `null` is the initial letter. */
     val picture: ProfilePicture? = null,
     /** `ProfileUpdate.updated_at` of the profile shown (ms since the epoch, unsigned). */
@@ -100,6 +102,7 @@ data class ContactProfile(
             usernameStatus = if (claimed == username) usernameStatus else UsernameStatus.UNCHECKED,
             displayName = displayName,
             presenceSharing = update.presenceSharing,
+            notify = update.notify,
             picture = if (update.hasProfileAvatar()) ProfilePicture.fromProto(update.profileAvatar) else null,
             updatedAt = update.updatedAt,
         )

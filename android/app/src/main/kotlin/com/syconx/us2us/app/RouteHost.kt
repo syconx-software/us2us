@@ -41,7 +41,8 @@ fun RouteHost(route: AppRoute, onBack: () -> Unit, modifier: Modifier = Modifier
         is AppRoute.Page -> when (route.kind) {
             SettingsPage.BackupExport -> BackupExportScreen(modifier)
             SettingsPage.Restore -> RestoreBackupScreen(RestoreMode.Settings, onClose = onBack, onFinished = onBack, modifier = modifier)
-            SettingsPage.ChangeCode, SettingsPage.EnableFaceId, SettingsPage.About, SettingsPage.Blocked, SettingsPage.TransferSend ->
+            SettingsPage.ChangeCode, SettingsPage.EnableFaceId, SettingsPage.About, SettingsPage.Blocked, SettingsPage.Notifications,
+            SettingsPage.TransferSend ->
                 SettingsPageScreen(route.kind, modifier)
         }
     }

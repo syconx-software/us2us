@@ -50,6 +50,11 @@ data class RuntimeStateData(
      * (PROTOCOL.md §5.6). Here, so that a lock or a restart does not lose it.
      */
     val communityMovePending: Boolean = false,
+    /**
+     * The notification address (a Firebase installation ID) the relay last stored for this phone
+     * (§4.8); `null` while notifications are off. Kept so the same address is not sent twice.
+     */
+    val notificationAddress: String? = null,
 ) {
     internal fun toJson(): JSONObject = JSONObject()
         .put("settings", settings.toJson())
@@ -58,6 +63,7 @@ data class RuntimeStateData(
         .put("lastBackupAt", lastBackupAt?.toEpochMilli() ?: JSONObject.NULL)
         .put("recentStickers", JSONArray(recentStickers))
         .put("communityMovePending", communityMovePending)
+        .put("notificationAddress", notificationAddress ?: JSONObject.NULL)
 
     companion object {
         /**
@@ -80,6 +86,7 @@ data class RuntimeStateData(
                 lastBackupAt = backup ?: defaults.lastBackupAt,
                 recentStickers = stickers ?: defaults.recentStickers,
                 communityMovePending = (json.opt("communityMovePending") as? Boolean) ?: defaults.communityMovePending,
+                notificationAddress = json.opt("notificationAddress") as? String,
             )
         }
     }

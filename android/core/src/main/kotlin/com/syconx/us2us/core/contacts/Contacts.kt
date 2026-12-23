@@ -58,7 +58,12 @@ data class Contact(
      * access keys; until then nothing is sent.
      */
     val presenceSharing: Boolean = false,
-    /** Whether the peer has our current profile (username, display name, presence sharing, picture). */
+    /**
+     * The peer turned notifications on and asks for `notify=1` on the messages sent to it
+     * (`ProfileUpdate.notify`, PROTOCOL.md §4.8). False until a `ProfileUpdate` says so.
+     */
+    val notify: Boolean = false,
+    /** Whether the peer has our current profile (username, display name, presence sharing, notifications, picture). */
     val profileShared: Boolean = false,
     /** Whether [username] was checked against the directory, and with what result (§3.3). */
     val usernameStatus: UsernameStatus = UsernameStatus.UNCHECKED,

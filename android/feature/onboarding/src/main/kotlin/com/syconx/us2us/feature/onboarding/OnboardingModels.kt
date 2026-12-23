@@ -59,6 +59,8 @@ class OnboardingFlowModel(
     /** The biometrics this phone has (2.3 offers them when there are any). */
     biometry: () -> Biometry = { Biometry.None },
     private val onFinished: () -> Unit,
+    /** A restore or a transfer brought the account to this phone (just before [onFinished]). */
+    private val onRestored: () -> Unit = {},
     private val onReturnToLock: () -> Unit = {},
 ) {
     enum class Mode {
@@ -250,6 +252,7 @@ class OnboardingFlowModel(
             return NoWayBackStepModel.Failure.Network
         }
         confirmedCode = null
+        if (mode == Mode.Restore) onRestored()
         onFinished()
         return null
     }

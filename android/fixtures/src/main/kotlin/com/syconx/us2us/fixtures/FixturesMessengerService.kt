@@ -60,6 +60,8 @@ import com.syconx.us2us.domain.MessageStatus
 import com.syconx.us2us.domain.MessengerException
 import com.syconx.us2us.domain.MessengerService
 import com.syconx.us2us.domain.NoticePermission
+import com.syconx.us2us.domain.NotificationFailure
+import com.syconx.us2us.domain.NotificationFailureException
 import com.syconx.us2us.domain.OwnAccount
 import com.syconx.us2us.domain.OwnAvatarState
 import com.syconx.us2us.domain.OwnPositionState
@@ -93,6 +95,7 @@ import com.syconx.us2us.domain.harness.AvatarPhotoPreparer
 import com.syconx.us2us.domain.harness.BiometricCheck
 import com.syconx.us2us.domain.harness.DesignArtworkEncoder
 import com.syconx.us2us.domain.harness.FixtureControls
+import com.syconx.us2us.domain.harness.FixtureNotificationGateway
 import com.syconx.us2us.domain.mapState
 import com.syconx.us2us.domain.nav.ChatId
 import com.syconx.us2us.domain.nav.MessageId
@@ -267,6 +270,11 @@ class FixturesMessengerService(
 
     override var liveSharingNoticeOff: Boolean = false
 
+    @Volatile
+    override var notificationFailure: NotificationFailure? = null
+    override val notificationGateway = FixtureNotificationGateway()
+    private val notificationsFlow = MutableStateFlow(false)
+
     // MARK: Observable state
 
     override val account: StateFlow<OwnAccount?> = accountFlow.asStateFlow()
@@ -286,6 +294,7 @@ class FixturesMessengerService(
     override val hasAccount: StateFlow<Boolean> = account.mapState { it != null }
     override val ownUsername: StateFlow<String> = account.mapState { it?.username.orEmpty() }
     override val readReceiptsEnabled: StateFlow<Boolean> = settings.mapState { it.readReceipts }
+    override val notificationsEnabled: StateFlow<Boolean> = notificationsFlow.asStateFlow()
 
     // Per-chat flows, one instance per chat, so a screen that asks again gets the same flow.
     private val chatFlows = ConcurrentHashMap<ChatId, StateFlow<ChatSummary?>>()
@@ -444,6 +453,7 @@ class FixturesMessengerService(
             safetyNumbers.clear()
             voiceAudio.clear()
             settingsFlow.value = AppSettings()
+            notificationsFlow.value = false
             ownAvatarFlow.value = OwnAvatarState()
             restoreAccessPendingFlow.value = false
             attempts = UnlockAttempts()
@@ -1234,6 +1244,21 @@ class FixturesMessengerService(
 
     override suspend fun updateSettings(settings: AppSettings) {
         settingsFlow.value = settings
+    }
+
+    override suspend fun registerNotificationAddress(address: String) = changeNotifications(enabled = true)
+
+    override suspend fun turnNotificationsOff() = changeNotifications(enabled = false)
+
+    /** The simulated relay stores or deletes the address, unless it is told to fail ([notificationFailure]). */
+    private suspend fun changeNotifications(enabled: Boolean) {
+        delay(latency)
+        notificationFailure?.let { throw NotificationFailureException(it) }
+        notificationsFlow.value = enabled
+    }
+
+    override fun setNotificationsEnabled(enabled: Boolean) {
+        notificationsFlow.value = enabled
     }
 
     override suspend fun backupEstimate(): BackupEstimate = DesignFixtures.backupEstimate

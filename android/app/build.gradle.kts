@@ -1,3 +1,4 @@
+import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -21,6 +22,21 @@ android {
         versionCode = 20
         versionName = "1.2.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // The Firebase project the app registers with for its optional notifications (PROTOCOL.md
+        // §4.8), from the Android app of your own Firebase project. The values are handed in when
+        // the app is built and never committed: android/firebase.local.properties (git-ignored)
+        // or the environment, as U2_FIREBASE_APP_ID, U2_FIREBASE_SENDER_ID, U2_FIREBASE_API_KEY
+        // and U2_FIREBASE_PROJECT_ID. Without them the app builds and runs as before, and 7.1 ›
+        // Bildirimler says that this build offers no notifications.
+        val firebase = Properties().apply {
+            val local = rootProject.file("firebase.local.properties")
+            if (local.isFile) local.inputStream().use(::load)
+        }
+        for (name in listOf("APP_ID", "SENDER_ID", "API_KEY", "PROJECT_ID")) {
+            val value = (firebase.getProperty("U2_FIREBASE_$name") ?: System.getenv("U2_FIREBASE_$name")).orEmpty().trim()
+            require(value.none { it == '"' || it == '\\' || it.isWhitespace() }) { "U2_FIREBASE_$name is not a Firebase value" }
+            buildConfigField("String", "FIREBASE_$name", "\"$value\"")
+        }
     }
     compileOptions {
         // libsignal and :core are Java 21 bytecode.

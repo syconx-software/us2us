@@ -196,6 +196,7 @@ internal object StringIndex {
         "preview.display.hero" -> StringRef.Text(R.string.common_preview_display_hero)
         "preview.display.titleL" -> StringRef.Text(R.string.common_preview_display_titlel)
         "preview.display.verified" -> StringRef.Text(R.string.common_preview_display_verified)
+        "push.new_message" -> StringRef.Text(R.string.common_push_new_message)
         "report.action" -> StringRef.Text(R.string.common_report_action)
         "request.accept" -> StringRef.Text(R.string.common_request_accept)
         "request.block" -> StringRef.Text(R.string.common_request_block)
@@ -352,6 +353,7 @@ internal object StringIndex {
         StringEntry("preview.display.hero", StringRef.Text(R.string.common_preview_display_hero), ""),
         StringEntry("preview.display.titleL", StringRef.Text(R.string.common_preview_display_titlel), ""),
         StringEntry("preview.display.verified", StringRef.Text(R.string.common_preview_display_verified), ""),
+        StringEntry("push.new_message", StringRef.Text(R.string.common_push_new_message), ""),
         StringEntry("report.action", StringRef.Text(R.string.common_report_action), ""),
         StringEntry("request.accept", StringRef.Text(R.string.common_request_accept), ""),
         StringEntry("request.block", StringRef.Text(R.string.common_request_block), ""),
@@ -1239,6 +1241,7 @@ internal object StringIndex {
         "a11y.backup.generated" -> StringRef.Text(R.string.settings_a11y_backup_generated)
         "a11y.backup.generated.hidden" -> StringRef.Text(R.string.settings_a11y_backup_generated_hidden)
         "a11y.backup.strength" -> StringRef.Text(R.string.settings_a11y_backup_strength)
+        "a11y.notifications.preview" -> StringRef.Text(R.string.settings_a11y_notifications_preview)
         "a11y.ownQR" -> StringRef.Text(R.string.settings_a11y_ownqr)
         "a11y.restore.fileOK" -> StringRef.Text(R.string.settings_a11y_restore_fileok)
         "about.licences" -> StringRef.Text(R.string.settings_about_licences)
@@ -1349,6 +1352,52 @@ internal object StringIndex {
         "count.messages.other" -> StringRef.Text(R.string.settings_count_messages_other)
         "faceID.enable.title" -> StringRef.Text(R.string.settings_faceid_enable_title)
         "faceID.enabled.toast" -> StringRef.Text(R.string.settings_faceid_enabled_toast)
+        "notifications.before.intro" -> StringRef.Text(R.string.settings_notifications_before_intro)
+        "notifications.before.intro.review" -> StringRef.Text(R.string.settings_notifications_before_intro_review)
+        "notifications.before.notNow" -> StringRef.Text(R.string.settings_notifications_before_notnow)
+        "notifications.before.same.body" -> StringRef.Text(R.string.settings_notifications_before_same_body)
+        "notifications.before.same.title" -> StringRef.Text(R.string.settings_notifications_before_same_title)
+        "notifications.before.says.body" -> StringRef.Text(R.string.settings_notifications_before_says_body)
+        "notifications.before.says.label" -> StringRef.Text(R.string.settings_notifications_before_says_label)
+        "notifications.before.title" -> StringRef.Text(R.string.settings_notifications_before_title)
+        "notifications.before.title.review" -> StringRef.Text(R.string.settings_notifications_before_title_review)
+        "notifications.before.turnOn" -> StringRef.Text(R.string.settings_notifications_before_turnon)
+        "notifications.before.undo.body" -> StringRef.Text(R.string.settings_notifications_before_undo_body)
+        "notifications.before.undo.title" -> StringRef.Text(R.string.settings_notifications_before_undo_title)
+        "notifications.before.who.contacts.body" -> StringRef.Text(R.string.settings_notifications_before_who_contacts_body)
+        "notifications.before.who.contacts.title" -> StringRef.Text(R.string.settings_notifications_before_who_contacts_title)
+        "notifications.before.who.label" -> StringRef.Text(R.string.settings_notifications_before_who_label)
+        "notifications.before.who.platforms.body" -> StringRef.Text(R.string.settings_notifications_before_who_platforms_body)
+        "notifications.before.who.platforms.title" -> StringRef.Text(R.string.settings_notifications_before_who_platforms_title)
+        "notifications.before.who.server.body" -> StringRef.Text(R.string.settings_notifications_before_who_server_body)
+        "notifications.before.who.server.title" -> StringRef.Text(R.string.settings_notifications_before_who_server_title)
+        "notifications.caption.off" -> StringRef.Text(R.string.settings_notifications_caption_off)
+        "notifications.caption.on" -> StringRef.Text(R.string.settings_notifications_caption_on)
+        "notifications.denied" -> StringRef.Text(R.string.settings_notifications_denied)
+        "notifications.failed.off" -> StringRef.Text(R.string.settings_notifications_failed_off)
+        "notifications.failed.on" -> StringRef.Text(R.string.settings_notifications_failed_on)
+        "notifications.footnote.newPhone" -> StringRef.Text(R.string.settings_notifications_footnote_newphone)
+        "notifications.footnote.on" -> StringRef.Text(R.string.settings_notifications_footnote_on)
+        "notifications.off.body" -> StringRef.Text(R.string.settings_notifications_off_body)
+        "notifications.off.confirm" -> StringRef.Text(R.string.settings_notifications_off_confirm)
+        "notifications.off.title" -> StringRef.Text(R.string.settings_notifications_off_title)
+        "notifications.openSettings" -> StringRef.Text(R.string.settings_notifications_opensettings)
+        "notifications.preview.now" -> StringRef.Text(R.string.settings_notifications_preview_now)
+        "notifications.switch" -> StringRef.Text(R.string.settings_notifications_switch)
+        "notifications.turnedOff" -> StringRef.Text(R.string.settings_notifications_turnedoff)
+        "notifications.turnedOn" -> StringRef.Text(R.string.settings_notifications_turnedon)
+        "notifications.turningOn" -> StringRef.Text(R.string.settings_notifications_turningon)
+        "notifications.unavailable" -> StringRef.Text(R.string.settings_notifications_unavailable)
+        "notifications.unsupported" -> StringRef.Text(R.string.settings_notifications_unsupported)
+        "notifications.who" -> StringRef.Text(R.string.settings_notifications_who)
+        "notifications.why" -> StringRef.Text(R.string.settings_notifications_why)
+        "notifications.why.lead" -> StringRef.Text(R.string.settings_notifications_why_lead)
+        "notifications.why.p1" -> StringRef.Text(R.string.settings_notifications_why_p1)
+        "notifications.why.step1" -> StringRef.Text(R.string.settings_notifications_why_step1)
+        "notifications.why.step2" -> StringRef.Text(R.string.settings_notifications_why_step2)
+        "notifications.why.step3" -> StringRef.Text(R.string.settings_notifications_why_step3)
+        "notifications.why.title" -> StringRef.Text(R.string.settings_notifications_why_title)
+        "notifications.why.tradeoff" -> StringRef.Text(R.string.settings_notifications_why_tradeoff)
         "restore.cancel" -> StringRef.Text(R.string.settings_restore_cancel)
         "restore.cancel.action" -> StringRef.Text(R.string.settings_restore_cancel_action)
         "restore.cancel.body" -> StringRef.Text(R.string.settings_restore_cancel_body)
@@ -1426,6 +1475,9 @@ internal object StringIndex {
         "settings.keepScreenOn.footnote" -> StringRef.Text(R.string.settings_keepscreenon_footnote)
         "settings.language" -> StringRef.Text(R.string.settings_language)
         "settings.language.system" -> StringRef.Text(R.string.settings_language_system)
+        "settings.notifications" -> StringRef.Text(R.string.settings_notifications)
+        "settings.notifications.off" -> StringRef.Text(R.string.settings_notifications_off)
+        "settings.notifications.on" -> StringRef.Text(R.string.settings_notifications_on)
         "settings.presence" -> StringRef.Text(R.string.settings_presence)
         "settings.presence.accepted" -> StringRef.Text(R.string.settings_presence_accepted)
         "settings.presence.accepted.subtitle" -> StringRef.Text(R.string.settings_presence_accepted_subtitle)
@@ -1486,6 +1538,7 @@ internal object StringIndex {
         StringEntry("a11y.backup.generated", StringRef.Text(R.string.settings_a11y_backup_generated), ""),
         StringEntry("a11y.backup.generated.hidden", StringRef.Text(R.string.settings_a11y_backup_generated_hidden), ""),
         StringEntry("a11y.backup.strength", StringRef.Text(R.string.settings_a11y_backup_strength), ""),
+        StringEntry("a11y.notifications.preview", StringRef.Text(R.string.settings_a11y_notifications_preview), ""),
         StringEntry("a11y.ownQR", StringRef.Text(R.string.settings_a11y_ownqr), ""),
         StringEntry("a11y.restore.fileOK", StringRef.Text(R.string.settings_a11y_restore_fileok), ""),
         StringEntry("about.licences", StringRef.Text(R.string.settings_about_licences), ""),
@@ -1596,6 +1649,52 @@ internal object StringIndex {
         StringEntry("count.messages.other %@", StringRef.Text(R.string.settings_count_messages_other), "s"),
         StringEntry("faceID.enable.title", StringRef.Text(R.string.settings_faceid_enable_title), ""),
         StringEntry("faceID.enabled.toast", StringRef.Text(R.string.settings_faceid_enabled_toast), ""),
+        StringEntry("notifications.before.intro", StringRef.Text(R.string.settings_notifications_before_intro), ""),
+        StringEntry("notifications.before.intro.review", StringRef.Text(R.string.settings_notifications_before_intro_review), ""),
+        StringEntry("notifications.before.notNow", StringRef.Text(R.string.settings_notifications_before_notnow), ""),
+        StringEntry("notifications.before.same.body", StringRef.Text(R.string.settings_notifications_before_same_body), ""),
+        StringEntry("notifications.before.same.title", StringRef.Text(R.string.settings_notifications_before_same_title), ""),
+        StringEntry("notifications.before.says.body", StringRef.Text(R.string.settings_notifications_before_says_body), ""),
+        StringEntry("notifications.before.says.label", StringRef.Text(R.string.settings_notifications_before_says_label), ""),
+        StringEntry("notifications.before.title", StringRef.Text(R.string.settings_notifications_before_title), ""),
+        StringEntry("notifications.before.title.review", StringRef.Text(R.string.settings_notifications_before_title_review), ""),
+        StringEntry("notifications.before.turnOn", StringRef.Text(R.string.settings_notifications_before_turnon), ""),
+        StringEntry("notifications.before.undo.body", StringRef.Text(R.string.settings_notifications_before_undo_body), ""),
+        StringEntry("notifications.before.undo.title", StringRef.Text(R.string.settings_notifications_before_undo_title), ""),
+        StringEntry("notifications.before.who.contacts.body", StringRef.Text(R.string.settings_notifications_before_who_contacts_body), ""),
+        StringEntry("notifications.before.who.contacts.title", StringRef.Text(R.string.settings_notifications_before_who_contacts_title), ""),
+        StringEntry("notifications.before.who.label", StringRef.Text(R.string.settings_notifications_before_who_label), ""),
+        StringEntry("notifications.before.who.platforms.body", StringRef.Text(R.string.settings_notifications_before_who_platforms_body), ""),
+        StringEntry("notifications.before.who.platforms.title", StringRef.Text(R.string.settings_notifications_before_who_platforms_title), ""),
+        StringEntry("notifications.before.who.server.body", StringRef.Text(R.string.settings_notifications_before_who_server_body), ""),
+        StringEntry("notifications.before.who.server.title", StringRef.Text(R.string.settings_notifications_before_who_server_title), ""),
+        StringEntry("notifications.caption.off", StringRef.Text(R.string.settings_notifications_caption_off), ""),
+        StringEntry("notifications.caption.on", StringRef.Text(R.string.settings_notifications_caption_on), ""),
+        StringEntry("notifications.denied", StringRef.Text(R.string.settings_notifications_denied), ""),
+        StringEntry("notifications.failed.off", StringRef.Text(R.string.settings_notifications_failed_off), ""),
+        StringEntry("notifications.failed.on", StringRef.Text(R.string.settings_notifications_failed_on), ""),
+        StringEntry("notifications.footnote.newPhone", StringRef.Text(R.string.settings_notifications_footnote_newphone), ""),
+        StringEntry("notifications.footnote.on", StringRef.Text(R.string.settings_notifications_footnote_on), ""),
+        StringEntry("notifications.off.body", StringRef.Text(R.string.settings_notifications_off_body), ""),
+        StringEntry("notifications.off.confirm", StringRef.Text(R.string.settings_notifications_off_confirm), ""),
+        StringEntry("notifications.off.title", StringRef.Text(R.string.settings_notifications_off_title), ""),
+        StringEntry("notifications.openSettings", StringRef.Text(R.string.settings_notifications_opensettings), ""),
+        StringEntry("notifications.preview.now", StringRef.Text(R.string.settings_notifications_preview_now), ""),
+        StringEntry("notifications.switch", StringRef.Text(R.string.settings_notifications_switch), ""),
+        StringEntry("notifications.turnedOff", StringRef.Text(R.string.settings_notifications_turnedoff), ""),
+        StringEntry("notifications.turnedOn", StringRef.Text(R.string.settings_notifications_turnedon), ""),
+        StringEntry("notifications.turningOn", StringRef.Text(R.string.settings_notifications_turningon), ""),
+        StringEntry("notifications.unavailable", StringRef.Text(R.string.settings_notifications_unavailable), ""),
+        StringEntry("notifications.unsupported", StringRef.Text(R.string.settings_notifications_unsupported), ""),
+        StringEntry("notifications.who", StringRef.Text(R.string.settings_notifications_who), ""),
+        StringEntry("notifications.why", StringRef.Text(R.string.settings_notifications_why), ""),
+        StringEntry("notifications.why.lead", StringRef.Text(R.string.settings_notifications_why_lead), ""),
+        StringEntry("notifications.why.p1", StringRef.Text(R.string.settings_notifications_why_p1), ""),
+        StringEntry("notifications.why.step1", StringRef.Text(R.string.settings_notifications_why_step1), ""),
+        StringEntry("notifications.why.step2", StringRef.Text(R.string.settings_notifications_why_step2), ""),
+        StringEntry("notifications.why.step3", StringRef.Text(R.string.settings_notifications_why_step3), ""),
+        StringEntry("notifications.why.title", StringRef.Text(R.string.settings_notifications_why_title), ""),
+        StringEntry("notifications.why.tradeoff", StringRef.Text(R.string.settings_notifications_why_tradeoff), ""),
         StringEntry("restore.cancel", StringRef.Text(R.string.settings_restore_cancel), ""),
         StringEntry("restore.cancel.action", StringRef.Text(R.string.settings_restore_cancel_action), ""),
         StringEntry("restore.cancel.body", StringRef.Text(R.string.settings_restore_cancel_body), ""),
@@ -1673,6 +1772,9 @@ internal object StringIndex {
         StringEntry("settings.keepScreenOn.footnote", StringRef.Text(R.string.settings_keepscreenon_footnote), ""),
         StringEntry("settings.language", StringRef.Text(R.string.settings_language), ""),
         StringEntry("settings.language.system", StringRef.Text(R.string.settings_language_system), ""),
+        StringEntry("settings.notifications", StringRef.Text(R.string.settings_notifications), ""),
+        StringEntry("settings.notifications.off", StringRef.Text(R.string.settings_notifications_off), ""),
+        StringEntry("settings.notifications.on", StringRef.Text(R.string.settings_notifications_on), ""),
         StringEntry("settings.presence", StringRef.Text(R.string.settings_presence), ""),
         StringEntry("settings.presence.accepted", StringRef.Text(R.string.settings_presence_accepted), ""),
         StringEntry("settings.presence.accepted.subtitle", StringRef.Text(R.string.settings_presence_accepted_subtitle), ""),

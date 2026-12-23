@@ -10,6 +10,7 @@ import com.syconx.us2us.domain.DisappearingTimer
 import com.syconx.us2us.domain.MediaAvailability
 import com.syconx.us2us.domain.MessageStatus
 import com.syconx.us2us.domain.MessengerException
+import com.syconx.us2us.domain.NotificationFailure
 import com.syconx.us2us.domain.OwnAvatarState
 import com.syconx.us2us.domain.OwnPositionState
 import com.syconx.us2us.domain.BackupOpenResult
@@ -110,6 +111,19 @@ interface FixtureControls {
 
     /** The simulated relay cannot be reached when 7.1 deletes the account (`settings:erase-failed`). */
     var failsAccountDeletion: Boolean
+
+    // MARK: Notifications (7.1 › Bildirimler)
+
+    /** Notifications are on, as if the relay held this phone's address (`settings:notifications-on`). */
+    fun setNotificationsEnabled(enabled: Boolean) {}
+
+    /** What the simulated relay answers when the notification address is stored or deleted; `null` does it. */
+    var notificationFailure: NotificationFailure?
+        get() = null
+        set(_) {}
+
+    /** The phone's side of notifications in the design's data (permission, availability, Firebase's answers). */
+    val notificationGateway: FixtureNotificationGateway? get() = null
 
     // MARK: Conversation (05)
 

@@ -31,8 +31,13 @@ class OnboardingModelsTest {
 
     private fun TestScope.usernameModel() = UsernameStepModel(fixtures(), this, debounce = 10.milliseconds)
 
-    private fun TestScope.flow(service: FixturesMessengerService, onFinished: () -> Unit = {}, onReturnToLock: () -> Unit = {}) =
-        OnboardingFlowModel(service, this, onFinished = onFinished, onReturnToLock = onReturnToLock).also {
+    private fun TestScope.flow(
+        service: FixturesMessengerService,
+        onFinished: () -> Unit = {},
+        onRestored: () -> Unit = {},
+        onReturnToLock: () -> Unit = {},
+    ) =
+        OnboardingFlowModel(service, this, onFinished = onFinished, onRestored = onRestored, onReturnToLock = onReturnToLock).also {
             it.username.debounce = 10.milliseconds
         }
 
@@ -251,7 +256,8 @@ class OnboardingModelsTest {
     fun takenAtSetupThenAnotherNameFinishesWithTheKeptCode() = runTest {
         val service = fixtures()
         var finished = 0
-        val flow = flow(service, onFinished = { finished += 1 })
+        var restored = 0
+        val flow = flow(service, onFinished = { finished += 1 }, onRestored = { restored += 1 })
         flow.startSetup()
         flow.username.text = DesignFixtures.TAKEN_AT_SETUP_USERNAME
         advanceUntilIdle()
@@ -290,6 +296,7 @@ class OnboardingModelsTest {
         flow.finish.submit()
         advanceUntilIdle()
         assertEquals(1, finished)
+        assertEquals("a new account came from nowhere", 0, restored)
         assertEquals("ilgaz_k", service.account.value?.username)
     }
 
@@ -339,7 +346,8 @@ class OnboardingModelsTest {
     fun aRestoreCountsTwoStepsAndFinishesTheRestore() = runTest {
         val service = fixtures()
         var finished = 0
-        val flow = flow(service, onFinished = { finished += 1 })
+        val order = ArrayList<String>()
+        val flow = flow(service, onFinished = { finished += 1; order += "finished" }, onRestored = { order += "restored" })
         flow.startRestore()
         assertEquals(listOf(OnboardingRoute.Restore), flow.router.path)
         flow.restoreFinished()
@@ -351,6 +359,8 @@ class OnboardingModelsTest {
         flow.finish.submit()
         advanceUntilIdle()
         assertEquals(1, finished)
+        // The account came from another phone: said once, before the app is told it is set up.
+        assertEquals(listOf("restored", "finished"), order)
         assertEquals(DesignFixtures.OWN_USERNAME, service.account.value?.username)
     }
 

@@ -38,6 +38,11 @@ data class LocalAccount(
     val displayName: String = "",
     /** "Show when I'm active" / "Aktif olduğumu göster" (PROTOCOL.md §8.6). On by default. */
     val presenceSharing: Boolean = true,
+    /**
+     * Notifications are on (PROTOCOL.md §4.8): accepted contacts are told with `ProfileUpdate.notify`.
+     * A setting of this phone, off by default; no backup carries it.
+     */
+    val notify: Boolean = false,
     /** The user's profile picture (PROTOCOL.md §8.9); `null` is the initial letter. */
     val profilePicture: ProfilePicture? = null,
     /**

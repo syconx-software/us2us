@@ -29,6 +29,7 @@ fun SettingsPageScreen(kind: SettingsPage, modifier: Modifier = Modifier) {
         SettingsPage.EnableFaceId -> ChangeCodeScreen(ChangeCodeModel.Purpose.EnableBiometrics, modifier)
         SettingsPage.About -> AboutScreen(modifier)
         SettingsPage.Blocked -> BlockedPeopleScreen(modifier)
+        SettingsPage.Notifications -> NotificationSettingsScreen(modifier)
         SettingsPage.BackupExport -> BackupExportView(modifier)
         SettingsPage.Restore -> RestoreBackupView(onClose = router::pop, onFinished = router::pop, modifier = modifier)
         SettingsPage.TransferSend -> DeviceTransferSendView(modifier)

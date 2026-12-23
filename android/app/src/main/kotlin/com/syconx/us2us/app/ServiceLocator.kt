@@ -6,9 +6,14 @@ import com.syconx.us2us.BuildConfig
 import com.syconx.us2us.app.debug.BuildServices
 import com.syconx.us2us.domain.DesignClock
 import com.syconx.us2us.domain.MessengerService
+import com.syconx.us2us.domain.NotificationGateway
+import com.syconx.us2us.domain.harness.FixtureControls
+import com.syconx.us2us.domain.harness.FixtureNotificationGateway
 import com.syconx.us2us.domain.harness.HarnessPlan
 import com.syconx.us2us.domain.nav.LaunchConfig
 import com.syconx.us2us.live.ExternalActivityHooks
+import com.syconx.us2us.live.FirebaseNotificationGateway
+import com.syconx.us2us.live.FirebaseProject
 import com.syconx.us2us.live.LiveMessenger
 import com.syconx.us2us.live.RelayEndpoint
 import com.syconx.us2us.ui.env.U2SystemBars
@@ -27,6 +32,13 @@ interface AppServices {
 
     /** The debug harness plan of the launch route (`U2Route feature:…/state`); `null` in release builds or without a state. */
     fun harnessPlan(configuration: LaunchConfig, messenger: MessengerService): HarnessPlan?
+
+    /**
+     * This phone's side of notifications for [messenger]: the design's phone for the design's data
+     * (no system dialog, no Firebase), otherwise Firebase Cloud Messaging.
+     */
+    fun notificationGateway(messenger: MessengerService): NotificationGateway =
+        (messenger as? FixtureControls)?.notificationGateway ?: FixtureNotificationGateway()
 }
 
 /**
@@ -43,6 +55,34 @@ class ServiceLocator(private val context: Context) : AppServices {
 
     /** The live service of this process: one runtime per vault, however many launches (activities) use it. */
     private var liveService: MessengerService? = null
+
+    /**
+     * Firebase Cloud Messaging for this build's Firebase project (four values handed in at build
+     * time, see app/build.gradle.kts); without them the build offers no notifications. Making it
+     * starts nothing.
+     */
+    private val firebaseGateway: FirebaseNotificationGateway by lazy {
+        val application = context.applicationContext as Application
+        val project = FirebaseProject.of(
+            applicationId = BuildConfig.FIREBASE_APP_ID,
+            projectId = BuildConfig.FIREBASE_PROJECT_ID,
+            apiKey = BuildConfig.FIREBASE_API_KEY,
+            senderId = BuildConfig.FIREBASE_SENDER_ID,
+        )
+        val activities = ActivityProvider.of(application)
+        LiveMessenger.notificationGateway(application, project, activities = { activities.current }, hooks = LaunchGuard(application))
+    }
+
+    override fun notificationGateway(messenger: MessengerService): NotificationGateway =
+        (messenger as? FixtureControls)?.notificationGateway ?: firebaseGateway
+
+    /**
+     * At launch, before any unlock: a phone that holds a registration starts Firebase, so that a
+     * notification this process was started for can be shown. Every other phone starts nothing.
+     */
+    fun resumeNotifications() {
+        if (preferences.holdsNotificationRegistration) firebaseGateway.resume()
+    }
 
     override fun usesFixtures(configuration: LaunchConfig): Boolean =
         BuildServices.usesFixtures(configuration, hasLiveService = liveServiceFactory != null)

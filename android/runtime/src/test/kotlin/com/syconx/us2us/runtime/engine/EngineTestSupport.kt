@@ -151,6 +151,16 @@ class FakeBackend(override val accountId: AccountId, var storage: LocalStorage) 
     var presenceRunsInside = false
     var announcesChanges = false
     val profileUpdates = ArrayList<Pair<String, Boolean>>()
+
+    /** What [updateProfile] was last told about notifications (§4.8). */
+    @Volatile var announcedNotifications: Boolean? = null
+
+    /** The notification address the relay holds (§4.8). */
+    @Volatile var notificationAddress: String? = null
+    val notificationAddressCalls = ArrayList<String?>()
+
+    /** The next `PUT` or `DELETE` of the notification address fails with it. */
+    @Volatile var notificationAddressFailure: Exception? = null
     var offlineAnnouncements = 0
         private set
 
@@ -248,8 +258,19 @@ class FakeBackend(override val accountId: AccountId, var storage: LocalStorage) 
 
     override val announcesProfileChanges: Boolean get() = announcesChanges
 
-    override suspend fun updateProfile(displayName: String, presenceSharing: Boolean) {
+    override suspend fun updateProfile(displayName: String, presenceSharing: Boolean, notifications: Boolean) {
         synchronized(lock) { profileUpdates += displayName to presenceSharing }
+        announcedNotifications = notifications
+    }
+
+    override suspend fun setNotificationAddress(address: String) = changeNotificationAddress(address)
+
+    override suspend fun removeNotificationAddress() = changeNotificationAddress(null)
+
+    private fun changeNotificationAddress(address: String?) {
+        notificationAddressFailure?.let { notificationAddressFailure = null; throw it }
+        synchronized(lock) { notificationAddressCalls += address }
+        notificationAddress = address
     }
 
     override suspend fun uploadAttachment(file: File, kind: Attachment.Kind, contentType: String, fileName: String?): Attachment {

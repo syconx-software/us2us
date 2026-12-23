@@ -10,6 +10,8 @@
     <string name="settings_a11y_backup_generated_hidden">Gizli</string>
     <!-- a11y.backup.strength -->
     <string name="settings_a11y_backup_strength">Parola gücü</string>
+    <!-- a11y.notifications.preview -->
+    <string name="settings_a11y_notifications_preview">Bildirim örneği: us2us, Yeni mesaj var</string>
     <!-- a11y.ownQR -->
     <string name="settings_a11y_ownqr">Kendi QR kodun</string>
     <!-- a11y.restore.fileOK -->
@@ -25,9 +27,9 @@
     <!-- about.principle.e2e.detail -->
     <string name="settings_about_principle_e2e_detail">Sunucu yalnızca açamadığı zarfları taşır; 14 gün içinde alınmayan silinir.</string>
     <!-- about.principle.noNotifications -->
-    <string name="settings_about_principle_nonotifications">Bildirim yok. Bilerek.</string>
+    <string name="settings_about_principle_nonotifications">Bildirimler kapalı gelir</string>
     <!-- about.principle.noNotifications.detail -->
-    <string name="settings_about_principle_nonotifications_detail">Mesajlar yalnızca uygulama açıkken gelir.</string>
+    <string name="settings_about_principle_nonotifications_detail">Sen açmadıkça Apple\'a ve Google\'a hiçbir şey bildirilmez.</string>
     <!-- about.principle.noTracking -->
     <string name="settings_about_principle_notracking">Numara, reklam, takip yok</string>
     <!-- about.principle.noTracking.detail -->
@@ -233,6 +235,98 @@
     <string name="settings_faceid_enable_title">Face ID için kodunu gir</string>
     <!-- faceID.enabled.toast -->
     <string name="settings_faceid_enabled_toast">Face ID açıldı.</string>
+    <!-- notifications.before.intro -->
+    <string name="settings_notifications_before_intro">Bildirim açmak, gizliliğinden küçük bir ödün vermek demek. Neyin değişeceğini bil, sonra karar ver.</string>
+    <!-- notifications.before.intro.review -->
+    <string name="settings_notifications_before_intro_review">Bildirimler açıkken neyin, kime göründüğü burada yazıyor.</string>
+    <!-- notifications.before.notNow -->
+    <string name="settings_notifications_before_notnow">Şimdi değil</string>
+    <!-- notifications.before.same.body -->
+    <string name="settings_notifications_before_same_body">Mesajların uçtan uca şifreli kalır. Bildirime dokununca uygulama yine gizli kodunla açılır. Mesaj istekleri ve topluluk mesajları bildirim göndermez.</string>
+    <!-- notifications.before.same.title -->
+    <string name="settings_notifications_before_same_title">Değişmeyenler</string>
+    <!-- notifications.before.says.body -->
+    <string name="settings_notifications_before_says_body">Yalnızca “Yeni mesaj var”. Kimin yazdığı, ne yazdığı ya da kaç mesaj olduğu hiçbir zaman yazmaz. Uygulamayı açana kadar kaç mesaj gelirse gelsin tek bildirim alırsın.</string>
+    <!-- notifications.before.says.label -->
+    <string name="settings_notifications_before_says_label">Bildirimde ne yazar</string>
+    <!-- notifications.before.title -->
+    <string name="settings_notifications_before_title">Bildirimleri açmadan önce</string>
+    <!-- notifications.before.title.review -->
+    <string name="settings_notifications_before_title_review">Kim ne görür</string>
+    <!-- notifications.before.turnOn -->
+    <string name="settings_notifications_before_turnon">Bildirimleri aç</string>
+    <!-- notifications.before.undo.body -->
+    <string name="settings_notifications_before_undo_body">Bildirimleri istediğin zaman kapatabilirsin; bildirim adresin sunucumuzdan hemen silinir.</string>
+    <!-- notifications.before.undo.title -->
+    <string name="settings_notifications_before_undo_title">Vazgeçersen</string>
+    <!-- notifications.before.who.contacts.body -->
+    <string name="settings_notifications_before_who_contacts_body">Uygulamaları bildirim açtığını öğrenir ve sana gönderdikleri mesajları buna göre işaretler.</string>
+    <!-- notifications.before.who.contacts.title -->
+    <string name="settings_notifications_before_who_contacts_title">Kişilerin</string>
+    <!-- notifications.before.who.label -->
+    <string name="settings_notifications_before_who_label">Kim ne görür</string>
+    <!-- notifications.before.who.platforms.body -->
+    <string name="settings_notifications_before_who_platforms_body">Bildirim, Google\'ın Firebase servisinden ve Apple\'ın bildirim servisinden geçer. İkisi de bu telefonda us2us olduğunu ve telefonuna ne zaman bildirim ulaştığını görür; kimin yazdığını ve ne yazdığını göremez.</string>
+    <!-- notifications.before.who.platforms.title -->
+    <string name="settings_notifications_before_who_platforms_title">Apple ve Google</string>
+    <!-- notifications.before.who.server.body -->
+    <string name="settings_notifications_before_who_server_body">Bu telefonun bildirim adresini hesabınla birlikte saklar ve sana gelen zarflardan hangilerinin mesaj olduğunu öğrenir. İçeriği ve göndereni yine göremez.</string>
+    <!-- notifications.before.who.server.title -->
+    <string name="settings_notifications_before_who_server_title">us2us sunucusu</string>
+    <!-- notifications.caption.off -->
+    <string name="settings_notifications_caption_off">Kapalı. Mesajların uygulamayı açtığında gelir; Apple\'a ve Google\'a hiçbir şey bildirilmez.</string>
+    <!-- notifications.caption.on -->
+    <string name="settings_notifications_caption_on">Açık. Uygulama kapalıyken yeni mesaj gelince yalnızca “Yeni mesaj var” yazan tek bir bildirim alırsın; uygulamayı açana kadar ikincisi gelmez.</string>
+    <!-- notifications.denied -->
+    <string name="settings_notifications_denied">Telefonun us2us için bildirim izni kapalı. Bildirim almak için telefonun ayarlarından izin ver.</string>
+    <!-- notifications.failed.off -->
+    <string name="settings_notifications_failed_off">Bildirimler kapatılamadı. Bağlantını kontrol edip yeniden dene.</string>
+    <!-- notifications.failed.on -->
+    <string name="settings_notifications_failed_on">Bildirimler şu an açılamadı. Bağlantını kontrol edip yeniden dene.</string>
+    <!-- notifications.footnote.newPhone -->
+    <string name="settings_notifications_footnote_newphone">Bildirimler bu telefonda kapalı. Bu ayar hesabınla birlikte taşınmaz.</string>
+    <!-- notifications.footnote.on -->
+    <string name="settings_notifications_footnote_on">Eski sürüm kullanan kişilerinin mesajları, onlar uygulamayı güncelleyene kadar bildirim göndermez. Mesaj istekleri ve topluluk mesajları da bildirim göndermez.</string>
+    <!-- notifications.off.body -->
+    <string name="settings_notifications_off_body">Bildirim adresin sunucumuzdan silinir. Mesajların uygulamayı açtığında gelir.</string>
+    <!-- notifications.off.confirm -->
+    <string name="settings_notifications_off_confirm">Kapat</string>
+    <!-- notifications.off.title -->
+    <string name="settings_notifications_off_title">Bildirimler kapatılsın mı?</string>
+    <!-- notifications.openSettings -->
+    <string name="settings_notifications_opensettings">Ayarları aç</string>
+    <!-- notifications.preview.now -->
+    <string name="settings_notifications_preview_now">şimdi</string>
+    <!-- notifications.switch -->
+    <string name="settings_notifications_switch">Yeni mesaj bildirimi</string>
+    <!-- notifications.turnedOff -->
+    <string name="settings_notifications_turnedoff">Bildirimler kapalı.</string>
+    <!-- notifications.turnedOn -->
+    <string name="settings_notifications_turnedon">Bildirimler açık. Uygulama kapalıyken yeni mesaj gelince haber alırsın.</string>
+    <!-- notifications.turningOn -->
+    <string name="settings_notifications_turningon">Bildirimler açılıyor…</string>
+    <!-- notifications.unavailable -->
+    <string name="settings_notifications_unavailable">Bu sürümde bildirimler kullanılamıyor.</string>
+    <!-- notifications.unsupported -->
+    <string name="settings_notifications_unsupported">Bu sunucu bildirim sunmuyor.</string>
+    <!-- notifications.who -->
+    <string name="settings_notifications_who">Bildirim açıkken kim ne görür?</string>
+    <!-- notifications.why -->
+    <string name="settings_notifications_why">Bildirimler neden kapalı geliyor?</string>
+    <!-- notifications.why.lead -->
+    <string name="settings_notifications_why_lead">Bildirimler kapalıyken</string>
+    <!-- notifications.why.p1 -->
+    <string name="settings_notifications_why_p1">Bir uygulamanın sana bildirim gönderebilmesi için Apple\'a (iPhone) ya da Google\'a (Android) haber vermesi gerekir: “Bu telefona bir bildirim var.” Bildirimin içi boş olsa bile bu haber, senin bu uygulamayı kullandığını ve ne zaman bildirim aldığını bu şirketlerin kayıtlarına geçirir. Ayrıca bizim sunucumuzun da hangi hesabın hangi telefona ait olduğunu bilmesini gerektirir.</string>
+    <!-- notifications.why.step1 -->
+    <string name="settings_notifications_why_step1">Sen uygulamayı açtığında telefonun bizim sunucuya bağlanır.</string>
+    <!-- notifications.why.step2 -->
+    <string name="settings_notifications_why_step2">Seni bekleyen şifreli mesajları alır ve sunucudan hemen sildirir.</string>
+    <!-- notifications.why.step3 -->
+    <string name="settings_notifications_why_step3">Uygulamayı kapattığında bağlantı da kapanır. Arada kimseye haber gitmez.</string>
+    <!-- notifications.why.title -->
+    <string name="settings_notifications_why_title">Neden kapalı geliyor?</string>
+    <!-- notifications.why.tradeoff -->
+    <string name="settings_notifications_why_tradeoff">Bedeli şu: uygulama kapalıyken yeni mesaj geldiğini göremezsin. Bunu istemiyorsan bildirimleri açabilirsin; açmadan önce neyin değişeceğini tek tek gösteririz.</string>
     <!-- restore.cancel -->
     <string name="settings_restore_cancel">İptal</string>
     <!-- restore.cancel.action -->
@@ -387,6 +481,12 @@
     <string name="settings_language">Dil</string>
     <!-- settings.language.system -->
     <string name="settings_language_system">Cihaz dili</string>
+    <!-- settings.notifications -->
+    <string name="settings_notifications">Bildirimler</string>
+    <!-- settings.notifications.off -->
+    <string name="settings_notifications_off">Kapalı</string>
+    <!-- settings.notifications.on -->
+    <string name="settings_notifications_on">Açık</string>
     <!-- settings.presence -->
     <string name="settings_presence">Aktif durumu</string>
     <!-- settings.presence.accepted -->

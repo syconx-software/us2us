@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android-only copy of notifications (PROTOCOL §4.8; docs/copy/notifications.md §4): what the
+     notification says and its channel in the phone's settings. `push_new_message` is the key the
+     relay's message names; it never says who wrote or what. -->
+<resources>
+    <string name="push_new_message">New message</string>
+    <!-- The notification channel (system settings). -->
+    <string name="push_channel_name">Messages</string>
+    <string name="push_channel_description">Tells you when a new message arrives. Never shows content.</string>
+</resources>

@@ -2,8 +2,6 @@ package com.syconx.us2us.feature.settings
 
 import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -95,8 +93,6 @@ import com.syconx.us2us.ui.icons.PhosphorIcon
 import com.syconx.us2us.ui.l10n.L10n
 import com.syconx.us2us.ui.l10n.U2Format
 import com.syconx.us2us.ui.l10n.currentAppLocale
-import com.syconx.us2us.ui.motion.LocalReduceMotion
-import com.syconx.us2us.ui.motion.U2Motion
 import com.syconx.us2us.ui.motion.U2Transitions
 import com.syconx.us2us.ui.motion.u2TransitionBlur
 import com.syconx.us2us.ui.nav.LocalRouter
@@ -150,6 +146,7 @@ internal fun SettingsRootView(modifier: Modifier = Modifier) {
     val accessShown by flow.restoreAccess.isShown.collectAsStateWithLifecycle()
     val blockedPeople by messenger.blockedPeople.collectAsStateWithLifecycle()
     val deviceProtection by messenger.deviceProtection.collectAsStateWithLifecycle()
+    val notificationsOn by messenger.notificationsEnabled.collectAsStateWithLifecycle()
 
     var ownCode by remember { mutableStateOf<OwnCodePresentation?>(null) }
     var showsInvite by remember { mutableStateOf(false) }
@@ -301,7 +298,7 @@ internal fun SettingsRootView(modifier: Modifier = Modifier) {
                     .u2Bottom(U2Spacing.ctaBottom),
                 verticalArrangement = Arrangement.spacedBy(U2Spacing.sectionGap),
             ) {
-                RestoreAccessSlot(accessShown) {
+                SettingsNoticeSlot(accessShown) {
                     // A restore's token rotation is unanswered: the old phone may still have access (§5.5 step 3.4).
                     RestoreAccessNotice(flow.restoreAccess, onResult = ::restoreAccessChecked)
                 }
@@ -327,6 +324,15 @@ internal fun SettingsRootView(modifier: Modifier = Modifier) {
                             checked = settings.readReceipts,
                             onCheckedChange = ::setReadReceipts,
                             modifier = Modifier.testTag(SettingsTags.READ_RECEIPTS),
+                        )
+                        GroupedSeparator()
+                        // Off until turned on, on its own page (PROTOCOL §4.8).
+                        GroupedNavigationRow(
+                            tile = { IconTile(IconTileContent.Glyph(PhosphorGlyph.Bell)) },
+                            title = stringResource(R.string.settings_notifications),
+                            detail = stringResource(if (notificationsOn) R.string.settings_notifications_on else R.string.settings_notifications_off),
+                            onClick = { flow.open(SettingsPage.Notifications, router) },
+                            modifier = Modifier.testTag(SettingsTags.NOTIFICATIONS),
                         )
                         GroupedSeparator()
                         // Proposed: everyone blocked, also those whose chat is gone.
@@ -484,20 +490,6 @@ internal fun SettingsRootView(modifier: Modifier = Modifier) {
         onDismissed = { flow.scope.launch { erasure.sheetDidDismiss { app.eraseEverything() } } },
     ) {
         EraseAccountSheet(erasure, flow.scope)
-    }
-}
-
-/** The notice's place at the top of 7.1: it rises in and collapses away. */
-@Composable
-private fun RestoreAccessSlot(isShown: Boolean, content: @Composable () -> Unit) {
-    val state = U2Motion.resolve(U2Motion.state, LocalReduceMotion.current)
-    val rise = U2Transitions.rise()
-    AnimatedVisibility(
-        visible = isShown,
-        enter = rise.enter + expandVertically(state.spec()),
-        exit = rise.exit + shrinkVertically(state.spec()),
-    ) {
-        Box(Modifier.then(u2TransitionBlur(rise))) { content() }
     }
 }
 

@@ -1,5 +1,8 @@
 package com.syconx.us2us.feature.settings
 
+import com.syconx.us2us.domain.NotificationAvailability
+import com.syconx.us2us.domain.NotificationFailure
+import com.syconx.us2us.domain.NotificationPermission
 import com.syconx.us2us.domain.RestoreAccessCheck
 import com.syconx.us2us.domain.harness.FeatureHarness
 import com.syconx.us2us.domain.harness.FixtureControls
@@ -10,6 +13,7 @@ import com.syconx.us2us.domain.nav.LaunchRoute
 import com.syconx.us2us.domain.nav.SettingsPage
 import com.syconx.us2us.domain.nav.SettingsPicker
 import com.syconx.us2us.domain.nav.StartScreen
+import kotlinx.coroutines.CompletableDeferred
 
 /**
  * The state the settings harness hands to section 07's screens (iOS `SettingsHarness.take`): each
@@ -47,6 +51,9 @@ class SettingsUiState(override val state: String) : HarnessUiState {
  * | `code` `code-wrong` `code-new` `code-confirm` `code-weak` `code-mismatch` | code change steps |
  * | `faceid` | 7.1 › “Face ID ile aç” turned on while off: the code once (proposed) |
  * | `about` | Hakkında |
+ * | `notifications` · `notifications-on` | 7.1 › Bildirimler, off (as it starts) / on |
+ * | `notifications-before` `notifications-who` `notifications-why` `notifications-off` | its sheets: “Bildirimleri açmadan önce”, the same text to read, “Neden kapalı geliyor?”, “Bildirimler kapatılsın mı?” |
+ * | `notifications-turningOn` `notifications-denied` `notifications-blocked` `notifications-failed` `notifications-unsupported` `notifications-unavailable` `notifications-noplay` `notifications-moved` | while the relay is asked / the system refused / on but hidden by the phone's settings / no connection / a relay without notifications / a build without a Firebase project / no Google Play services / off on a phone the account was moved to |
  */
 object SettingsHarness : FeatureHarness {
     override val feature: LaunchRoute.Feature = LaunchRoute.Feature.Settings
@@ -58,6 +65,10 @@ object SettingsHarness : FeatureHarness {
         "language", "7.2", "7.2-empty", "7.2-weak", "7.2-generated", "7.2-revealed", "7.2-copied", "7.2-confirm",
         "7.2-mismatch", "7.2-exporting", "7.3", "7.3-pick", "7.3-password", "7.3-wrong", "7.3-done", "7.3-cancel",
         "code", "code-wrong", "code-new", "code-weak", "code-confirm", "code-mismatch", "faceid", "about",
+        "notifications", "notifications-on", "notifications-before", "notifications-who", "notifications-why",
+        "notifications-off", "notifications-turningOn", "notifications-denied", "notifications-blocked",
+        "notifications-failed", "notifications-unsupported", "notifications-unavailable", "notifications-noplay",
+        "notifications-moved",
     )
 
     override fun plan(target: String?, state: String?, controls: FixtureControls?): HarnessPlan? {
@@ -75,6 +86,9 @@ object SettingsHarness : FeatureHarness {
             }
             state == "7.1-blocked" || state == "blocked" -> {
                 { controls?.loadBlockedPeople() }
+            }
+            state.startsWith("notifications-") -> {
+                { controls?.let { prepareNotifications(state, it) } }
             }
             else -> null
         }
@@ -100,7 +114,32 @@ object SettingsHarness : FeatureHarness {
         "faceid" -> AppRoute.Page(SettingsPage.EnableFaceId)
         "about" -> AppRoute.Page(SettingsPage.About)
         "blocked" -> AppRoute.Page(SettingsPage.Blocked)
+        "notifications" -> AppRoute.Page(SettingsPage.Notifications)
         else -> null
+    }
+
+    /**
+     * What the fixtures' phone and relay answer in a `notifications-…` state. The page then gets
+     * there on the real path (the switch's model), so a state shows what a user would meet.
+     */
+    private fun prepareNotifications(state: String, controls: FixtureControls) {
+        val phone = controls.notificationGateway ?: return
+        when (state) {
+            "notifications-on", "notifications-off" -> {
+                phone.permissionState = NotificationPermission.Allowed
+                controls.setNotificationsEnabled(true)
+            }
+            "notifications-blocked" -> {
+                phone.permissionState = NotificationPermission.Denied
+                controls.setNotificationsEnabled(true)
+            }
+            "notifications-denied" -> phone.permissionState = NotificationPermission.Denied
+            "notifications-turningOn" -> phone.registrationGate = CompletableDeferred()
+            "notifications-failed" -> phone.failsRegistration = true
+            "notifications-unsupported" -> controls.notificationFailure = NotificationFailure.RelayUnsupported
+            "notifications-unavailable" -> phone.availability = NotificationAvailability.NoProject
+            "notifications-noplay" -> phone.availability = NotificationAvailability.NoPlayServices
+        }
     }
 }
 

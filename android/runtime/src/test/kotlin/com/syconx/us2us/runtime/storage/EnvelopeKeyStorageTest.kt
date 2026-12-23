@@ -57,7 +57,7 @@ class EnvelopeKeyStorageTest {
         val old = EncryptedDatabase.open(file, ByteArray(32), Schema.migrations.take(12), PlainSqlDriver)
         old.write { it.run("INSERT INTO processed_envelopes (relay_id, processed_at) VALUES (?, ?)", "env-1", 1L) }
         old.close()
-        val upgraded = EncryptedDatabase.open(file, ByteArray(32), Schema.migrations, PlainSqlDriver)
+        val upgraded = EncryptedDatabase.open(file, ByteArray(32), Schema.migrations.take(13), PlainSqlDriver)
         upgraded.read { connection ->
             assertEquals(13L, connection.pragma("PRAGMA user_version"))
             val columns = connection.query("PRAGMA table_info(envelope_keys)").map { it.text("name") }
@@ -70,13 +70,13 @@ class EnvelopeKeyStorageTest {
     @Test
     fun version13RunAgainOverItsOwnTableCompletesAndKeepsThePins() {
         val file = File(temporary.newFolder(), "main.sqlite")
-        val first = EncryptedDatabase.open(file, ByteArray(32), Schema.migrations, PlainSqlDriver)
+        val first = EncryptedDatabase.open(file, ByteArray(32), Schema.migrations.take(13), PlainSqlDriver)
         first.write {
             it.run("INSERT INTO envelope_keys (account, identity_key, public_key, created_at) VALUES (?, ?, ?, ?)", contact.toBytes(), ByteArray(33) { 5 }, publicKey, 7L)
             it.execute("PRAGMA user_version = 12")
         }
         first.close()
-        val again = EncryptedDatabase.open(file, ByteArray(32), Schema.migrations, PlainSqlDriver)
+        val again = EncryptedDatabase.open(file, ByteArray(32), Schema.migrations.take(13), PlainSqlDriver)
         again.read { connection ->
             assertEquals(13L, connection.pragma("PRAGMA user_version"))
             assertEquals(7L, connection.scalar("SELECT created_at FROM envelope_keys"))
@@ -101,7 +101,7 @@ class EnvelopeKeyStorageTest {
             assertEquals(0L, connection.scalar("SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'envelope_keys'"))
         }
         untouched.close()
-        val upgraded = EncryptedDatabase.open(file, ByteArray(32), Schema.migrations, PlainSqlDriver)
+        val upgraded = EncryptedDatabase.open(file, ByteArray(32), Schema.migrations.take(13), PlainSqlDriver)
         upgraded.read { connection ->
             assertEquals(13L, connection.pragma("PRAGMA user_version"))
             assertEquals(0L, connection.scalar("SELECT count(*) FROM envelope_keys"))

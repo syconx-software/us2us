@@ -22,8 +22,9 @@ import java.time.format.DateTimeFormatter
  *
  * Which contacts a backup holds: accepted and blocked ones. Pending message requests are not
  * relationships yet (§6.4). On restore every non-blocked contact comes back as accepted, with the
- * access key it gave us, its profile claim (unchecked), its `presence_sharing` and the profile
- * picture it last sent (§8.9).
+ * access key it gave us, its profile claim (unchecked), its `presence_sharing`, whether it asked
+ * for notifications (`notify`, §4.8) and the profile picture it last sent (§8.9). Whether this
+ * phone has notifications on is never in a backup.
  */
 object AccountBackupService {
     /** The contacts a backup holds, as `BackupContact`s without their identity fields (the core fills those in). */
@@ -37,6 +38,7 @@ object AccountBackupService {
                 blocked = contact.isBlocked
                 theirAccessKey = contact.theirAccessKey ?: ByteString.EMPTY
                 presenceSharing = contact.profile.presenceSharing
+                notify = contact.profile.notify
                 contact.profile.picture?.let { avatar = it.toProto() }
             }
         }
@@ -75,6 +77,7 @@ object AccountBackupService {
                     username = username,
                     displayName = entry.displayName.ifEmpty { null },
                     presenceSharing = entry.presenceSharing,
+                    notify = entry.notify,
                     picture = if (entry.hasAvatar()) ProfilePicture.fromProto(entry.avatar) else null,
                 ),
                 account,

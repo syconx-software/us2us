@@ -79,13 +79,13 @@
     <!-- onboarding.noWayBack.touchID — 2.3 biometric card title (Touch ID devices). -->
     <string name="onboarding_nowayback_touchid">Unlock with Touch ID</string>
     <!-- onboarding.notifications.body — 1.2 paragraph; followed by the four delivery states. -->
-    <string name="onboarding_notifications_body">Notifications pass through Apple\'s servers and leave a trace of who wrote when. In us2us, messages only arrive while the app is open; you can always see exactly where they are:</string>
+    <string name="onboarding_notifications_body">Notifications pass through Apple\'s and Google\'s servers and leave a trace, so they start off; you can turn them on in Settings. You always see where your messages are:</string>
     <!-- onboarding.notifications.card — 1.2 label inside the empty, dashed lock-screen notification (lower-case, mono). -->
     <string name="onboarding_notifications_card">no notifications</string>
     <!-- onboarding.notifications.cta — 1.2 primary button → 1.3. -->
     <string name="onboarding_notifications_cta">Got it</string>
     <!-- onboarding.notifications.title — 1.2 title. -->
-    <string name="onboarding_notifications_title">No notifications. On purpose.</string>
+    <string name="onboarding_notifications_title">Off until you say so.</string>
     <!-- onboarding.username.body — 2.1 paragraph. -->
     <string name="onboarding_username_body">We don\'t ask for a phone number. Only someone who types this name exactly can find you.</string>
     <!-- onboarding.username.example.footnote — 2.1 example card footnote. -->

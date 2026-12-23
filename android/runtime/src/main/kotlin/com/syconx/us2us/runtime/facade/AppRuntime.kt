@@ -407,6 +407,7 @@ class AppRuntime(
         lockStateFlow.value = LockState.LOCKED
         val current = session ?: return
         current.inGrace = true
+        current.awayAnnounced = false
         graceToken = backgroundTasks.begin("us2us.grace") { scope.launch { graceExpired() } }
         if (graceToken == null) {
             // The system grants no background time: there is no grace period — the key and the
@@ -1375,6 +1376,15 @@ class AppRuntime(
                 pendingRefresh.chats = true
                 if (change.peer != openPeerFlow.value) pendingRefresh.bannerPeer = change.peer
             }
+            is EngineChange.Notifiable -> {
+                // §5.4: still receiving in the background grace period, where the relay sends no
+                // notification (the connection is open). Once per background period, like the relay's own.
+                if (current != null && current.inGrace && lockStateFlow.value != LockState.UNLOCKED && !current.awayAnnounced) {
+                    current.awayAnnounced = true
+                    environment.awayNotifier?.messageArrivedWhileAway()
+                }
+                return
+            }
             is EngineChange.Wiped -> {
                 pendingRefresh.chats = true
                 if (change.peer == openPeerFlow.value) {
@@ -1905,6 +1915,30 @@ class AppRuntime(
     suspend fun setDefaults(ghost: GhostSettings?, expireTimerSeconds: Long) =
         updateSettings { it.copy(defaultGhost = ghost, defaultExpireTimerSeconds = expireTimerSeconds) }
 
+    // MARK: Notifications (§4.8)
+
+    /**
+     * Stores this phone's notification address (the Firebase installation ID it registered with)
+     * on the relay; turns notifications on if they were off and tells the accepted contacts. Call
+     * it after the user agreed to the disclosure and the system's permission, and again whenever
+     * Firebase replaces the ID: the same address is not sent twice. On a failure nothing changed.
+     */
+    suspend fun registerNotificationAddress(address: String) = changeNotifications { it.registerNotificationAddress(address) }
+
+    /** Turns notifications off: the relay forgets the address, then the contacts are told. On a failure they stay on. */
+    suspend fun turnNotificationsOff() = changeNotifications { it.turnNotificationsOff() }
+
+    /** The notification address the relay last stored for this phone; `null` while notifications are off. */
+    suspend fun notificationAddress(): String? = engine().notificationAddress()
+
+    private suspend fun changeNotifications(change: suspend (MessagingEngine) -> Unit) = withContext(main) {
+        val current = session
+        if (lockStateFlow.value != LockState.UNLOCKED || current == null) runtimeFailure(RuntimeError.Locked)
+        change(current.engine)
+        val settings = current.engine.currentSettings()
+        if (isCurrent(current)) settingsFlow.value = settings
+    }
+
     private suspend fun updateSettings(change: (UserSettings) -> UserSettings) = withContext(main) {
         val current = session
         if (lockStateFlow.value != LockState.UNLOCKED || current == null) runtimeFailure(RuntimeError.Locked)
@@ -2151,6 +2185,9 @@ internal class Session(
 
     /** In the background grace period (UI locked, still receiving). */
     var inGrace = false
+
+    /** The local notification of this background period was shown (§5.4). */
+    var awayAnnounced = false
 
     /** Grace over, but live location is being shared: store open, socket closed. */
     var liveLocationOnly = false

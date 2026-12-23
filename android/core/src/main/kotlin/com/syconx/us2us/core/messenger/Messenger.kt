@@ -645,6 +645,28 @@ class Messenger(
         return announceProfile()
     }
 
+    // Notifications (§4.8)
+
+    /**
+     * Stores this phone's notification address (the Firebase installation ID it registered with)
+     * on the relay. Only ever called after the user turned notifications on; follow it with
+     * [setNotifications] so contacts mark their messages.
+     */
+    suspend fun setNotificationAddress(address: String) = relay.setNotificationAddress(address)
+
+    /** Makes the relay forget this phone's notification address; succeeds whether or not it held one. */
+    suspend fun removeNotificationAddress() = relay.removeNotificationAddress()
+
+    /**
+     * Whether notifications are on, as accepted contacts are told (`ProfileUpdate.notify`): they
+     * mark the messages they send us only while it is. @return contacts that could not be told yet.
+     */
+    suspend fun setNotifications(enabled: Boolean): List<AccountId> {
+        if (currentAccount.notify == enabled) return emptyList()
+        updateAccount { it.copy(notify = enabled) }
+        return announceProfile()
+    }
+
     // Profile picture (§8.9, §8.10)
 
     /**
@@ -1150,6 +1172,7 @@ class Messenger(
                         blocked = contact.state == ContactState.BLOCKED
                         contact.theirAccessKey?.let { theirAccessKey = it.toBytes().toByteString() }
                         presenceSharing = contact.presenceSharing
+                        notify = contact.notify
                         contact.picture?.let { avatar = it.toProto() }
                     }
                 }
@@ -1176,7 +1199,12 @@ class Messenger(
             // An ephemeral send is answered identically whether or not it was delivered (§4.6).
             if (ephemeral) return publicRelay.sendEnvelope(to, envelope, DeliveryAuthorization.WithAccessKey(accessKey), ephemeral = true)
             try {
-                return publicRelay.sendEnvelope(to, envelope, DeliveryAuthorization.WithAccessKey(accessKey))
+                return publicRelay.sendEnvelope(
+                    to,
+                    envelope,
+                    DeliveryAuthorization.WithAccessKey(accessKey),
+                    notify = contact.asksNotification(content),
+                )
             } catch (e: RelayException) {
                 if (e.code != RelayErrorCode.ACCESS_DENIED) throw e
                 // The peer rotated its key without reaching us; fall back to proof-of-work.
@@ -1187,6 +1215,15 @@ class Messenger(
         val solution = ProofOfWork.solveRelayChallenge(challenge.token, challenge.difficulty, config.powParallelism, config.powTimeout)
         return publicRelay.sendEnvelope(to, envelope, DeliveryAuthorization.WithProofOfWork(solution))
     }
+
+    /**
+     * Whether a sealed send of [content] to this contact carries `notify=1` (§4.8): an accepted
+     * contact that asked for it, and a text, attachment, location or sticker message — the kinds
+     * that get a delivery receipt (§8.4). Never a reaction, a delete, a live-location tick, a
+     * receipt or a control message.
+     */
+    private fun Contact.asksNotification(content: Content): Boolean =
+        notify && state == ContactState.ACCEPTED && content.hasData() && content.data.payloadCase in RECEIPTED_PAYLOADS
 
     /** Session-encrypts [content] for [contact] and wraps it in a sealed envelope (§6). */
     private suspend fun seal(contact: Contact, content: Content, ephemeral: Boolean): ByteArray {
@@ -1281,6 +1318,7 @@ class Messenger(
                     username = account.username.value
                     displayName = account.displayName
                     presenceSharing = account.presenceSharing
+                    notify = account.notify
                     updatedAt = config.clock.millis()
                     // Field 6 only; the deprecated field 2 is never set (§8.7).
                     account.profilePicture?.let { profileAvatar = it.toProto() }
@@ -1870,6 +1908,7 @@ class Messenger(
             usernameStatus = if (username == this.username) usernameStatus else UsernameStatus.UNCHECKED,
             displayName = displayName,
             presenceSharing = profile.presenceSharing,
+            notify = profile.notify,
             picture = when {
                 state != ContactState.ACCEPTED -> picture
                 profile.hasProfileAvatar() -> ProfilePicture.fromProto(profile.profileAvatar)
@@ -1992,7 +2031,7 @@ class Messenger(
 
     private fun LocalAccount.sameProfileAs(other: LocalAccount) =
         username == other.username && displayName == other.displayName && presenceSharing == other.presenceSharing &&
-            profilePicture == other.profilePicture
+            notify == other.notify && profilePicture == other.profilePicture
 
     companion object {
         const val MESSAGE_ID_LENGTH = 16
@@ -2261,6 +2300,7 @@ class Messenger(
                 accessKeyShared = true,
                 displayName = saved.displayName.ifEmpty { null },
                 presenceSharing = saved.presenceSharing,
+                notify = saved.notify,
                 // Sent once the keys are replaced (PendingSetup.ANNOUNCE_PROFILE).
                 profileShared = false,
                 // A claim as far as this phone knows; checked again lazily (§3.3).

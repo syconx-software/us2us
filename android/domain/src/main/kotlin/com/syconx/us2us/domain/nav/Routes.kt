@@ -65,6 +65,9 @@ enum class SettingsPage {
     /** 7.1 › Gizlilik › Engellenenler: everyone blocked, also without a chat, each with “Engeli kaldır”. */
     Blocked,
 
+    /** 7.1 › Gizlilik › Bildirimler: the switch (off until turned on) and what turning it on shows to whom. */
+    Notifications,
+
     /** 7.3 Yedekten geri yükle. Production entry points are 1.1 and 3.3; inside settings only the debug harness opens it. */
     Restore,
 

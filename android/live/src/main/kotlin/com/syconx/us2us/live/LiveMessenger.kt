@@ -32,7 +32,8 @@ object LiveMessenger {
     fun create(context: Context, relayUrl: String, activities: () -> Activity?, hooks: ExternalActivityHooks): RealMessengerService {
         val application = context.applicationContext as Application
         val biometrics = KeystoreBiometricProtector(application, ActivityProvider { activities() as? FragmentActivity })
-        val environment = RuntimeEnvironment.production(application, relayUrl, biometrics)
+        val platform = LivePlatform(application, activities, hooks)
+        val environment = RuntimeEnvironment.production(application, relayUrl, biometrics, AwayMessageNotice(platform))
         val runtime = AppRuntime(
             environment = environment,
             // Awake for the grace period and the teardown after it, also with the screen off.
@@ -41,8 +42,19 @@ object LiveMessenger {
             pasteboard = SecurePasteboard(SystemClipboard(application)),
             strings = runtimeStrings(application, activities),
         )
-        return RealMessengerService(runtime, LivePlatform(application, activities, hooks))
+        return RealMessengerService(runtime, platform)
     }
+
+    /**
+     * This phone's side of notifications (PROTOCOL §4.8) on Firebase Cloud Messaging; with no
+     * [project] (a build without its own Firebase project) it offers none. One per process.
+     */
+    fun notificationGateway(
+        context: Context,
+        project: FirebaseProject?,
+        activities: () -> Activity?,
+        hooks: ExternalActivityHooks,
+    ): FirebaseNotificationGateway = FirebaseNotificationGateway(LivePlatform(context.applicationContext, activities, hooks), project)
 
     /**
      * The runtime's own words (the biometric prompt, its local lines) in the language the app shows

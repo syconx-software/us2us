@@ -24,7 +24,7 @@ class PhosphorGlyphTest {
         val table = File(ShotPaths.designDir, "icons.md").readLines()
         val row = Regex("""^\| `([a-z0-9-]+)` \| (regular|fill) \|""")
         val listed = table.mapNotNull { row.find(it) }.map { it.groupValues[1] to it.groupValues[2] }.toSet()
-        assertEquals("icons.md lists 57 glyph/weight combinations", 57, listed.size)
+        assertEquals("icons.md lists 61 glyph/weight combinations", 61, listed.size)
         val bundled = PhosphorGlyph.entries
             .filter { it !in inviteGlyphs }
             .flatMap { glyph -> glyph.availableWeights.map { glyph.raw to it.name.lowercase() } }

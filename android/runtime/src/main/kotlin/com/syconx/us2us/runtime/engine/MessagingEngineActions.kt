@@ -828,7 +828,8 @@ internal suspend fun MessagingEngine.verifyUsernameIfNeededNow(peer: AccountId) 
 
 internal suspend fun MessagingEngine.updateUserSettingsNow(change: (UserSettings) -> UserSettings) {
     val before = settings
-    val updated = runtime.copy(settings = change(before))
+    // On only once the relay stored the address (§4.8): never by a settings change alone.
+    val updated = runtime.copy(settings = change(before).copy(notifications = before.notifications))
     stateFile.save(updated)
     runtime = updated
     if (before.presenceSharing != settings.presenceSharing) {
@@ -849,6 +850,33 @@ internal suspend fun MessagingEngine.updateUserSettingsNow(change: (UserSettings
             announceProfileChange()
         }
     }
+}
+
+// MARK: Notifications (§4.8)
+
+internal suspend fun MessagingEngine.registerNotificationAddressNow(address: String) {
+    if (settings.notifications && runtime.notificationAddress == address) return
+    backend.setNotificationAddress(address)
+    val wasOn = settings.notifications
+    val updated = runtime.copy(settings = settings.copy(notifications = true), notificationAddress = address)
+    stateFile.save(updated)
+    runtime = updated
+    if (!wasOn) tellContactsAboutNotifications()
+}
+
+internal suspend fun MessagingEngine.turnNotificationsOffNow() {
+    if (!settings.notifications && runtime.notificationAddress == null) return
+    backend.removeNotificationAddress()
+    val wasOn = settings.notifications
+    val updated = runtime.copy(settings = settings.copy(notifications = false), notificationAddress = null)
+    stateFile.save(updated)
+    runtime = updated
+    if (wasOn) tellContactsAboutNotifications()
+}
+
+/** `ProfileUpdate.notify` to the accepted contacts, the way every other profile change goes out. */
+private fun MessagingEngine.tellContactsAboutNotifications() {
+    if (backend.announcesProfileChanges) scope.launch { reconcileProfile() } else announceProfileChange()
 }
 
 /** The complete profile again to every contact that has one (§8.7). */

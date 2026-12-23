@@ -469,6 +469,13 @@ data class UserSettings(
     val defaultExpireTimerSeconds: Long = 0,
     /** Download media from accepted contacts automatically. */
     val autoDownloadMedia: Boolean = true,
+    /**
+     * Notifications (§4.8), default off. A setting of this phone, never of the account: no backup
+     * or transfer carries it. True only while the relay holds this phone's notification address,
+     * so it changes through [MessagingEngine.registerNotificationAddress] and
+     * [MessagingEngine.turnNotificationsOff] alone.
+     */
+    val notifications: Boolean = false,
 ) {
     internal fun toJson(): JSONObject = JSONObject()
         .put("displayName", displayName)
@@ -478,6 +485,7 @@ data class UserSettings(
         .put("defaultGhost", defaultGhost?.toJson() ?: JSONObject.NULL)
         .put("defaultExpireTimerSeconds", defaultExpireTimerSeconds)
         .put("autoDownloadMedia", autoDownloadMedia)
+        .put("notifications", notifications)
 
     companion object {
         /**
@@ -495,6 +503,7 @@ data class UserSettings(
                 defaultGhost = GhostSettings.fromJson(json.optJSONObject("defaultGhost")) ?: defaults.defaultGhost,
                 defaultExpireTimerSeconds = json.longOr("defaultExpireTimerSeconds", defaults.defaultExpireTimerSeconds),
                 autoDownloadMedia = json.booleanOr("autoDownloadMedia", defaults.autoDownloadMedia),
+                notifications = json.booleanOr("notifications", defaults.notifications),
             )
         }
     }
@@ -514,6 +523,13 @@ sealed interface EngineChange {
 
     /** A new message arrived (for an in-app banner when it is not on screen). */
     data class NewMessage(val peer: AccountId) : EngineChange
+
+    /**
+     * A message a notification announces arrived (§4.8): a visible message from an accepted
+     * contact, while notifications are on. The runtime shows the fixed local notification for it
+     * if the app is still receiving in the background grace period (§5.4).
+     */
+    data class Notifiable(val peer: AccountId) : EngineChange
 
     /** A conversation was wiped (ghost mode, `ConversationWipe`, or locally). */
     data class Wiped(val peer: AccountId) : EngineChange

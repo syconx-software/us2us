@@ -10,8 +10,12 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import com.syconx.us2us.domain.AvatarPicture
 import com.syconx.us2us.domain.DesignClock
 import com.syconx.us2us.domain.MessengerService
+import com.syconx.us2us.domain.NotificationsModel
 import com.syconx.us2us.domain.ThemePreference
+import com.syconx.us2us.domain.harness.FixtureControls
+import com.syconx.us2us.domain.harness.FixtureNotificationGateway
 import com.syconx.us2us.domain.harness.HarnessUiState
+import com.syconx.us2us.domain.harness.MemoryNotificationPreferences
 import com.syconx.us2us.domain.nav.AppRoute
 import com.syconx.us2us.domain.nav.LaunchConfig
 import com.syconx.us2us.domain.nav.OnboardingEntry
@@ -19,6 +23,9 @@ import com.syconx.us2us.domain.nav.Overlay
 import com.syconx.us2us.domain.nav.Phase
 import com.syconx.us2us.ui.l10n.AppLanguage
 import com.syconx.us2us.ui.nav.U2Router
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 
 /**
  * Device-level preferences that must be readable before unlocking (the lock screen is themed and
@@ -82,6 +89,9 @@ interface U2AppModel {
     val preferences: U2Preferences
     val messenger: MessengerService
     val clock: DesignClock
+
+    /** Notifications on this phone (7.1 › Bildirimler): off until the user turns them on. */
+    val notifications: NotificationsModel
 
     /** The main stack (rooted at 4.1). */
     val router: U2Router<AppRoute>
@@ -165,6 +175,14 @@ class PreviewAppModel(
     override var showsWipedOutcome: Boolean by mutableStateOf(false)
     override var accountResets: Int by mutableIntStateOf(0)
 
+    /** On the design's phone ([FixtureControls.notificationGateway]): no system dialog, no Firebase. */
+    override val notifications: NotificationsModel = NotificationsModel(
+        registrar = messenger,
+        preferences = MemoryNotificationPreferences(),
+        gateway = (messenger as? FixtureControls)?.notificationGateway ?: FixtureNotificationGateway(),
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
+    )
+
     /** The transitions asked for, in order (`didUnlock`, `leaveWipedLock(true)` …). */
     val calls: MutableList<String> = mutableListOf()
 
@@ -189,6 +207,7 @@ class PreviewAppModel(
     override fun forgetAccountPreferences() {
         calls += "forgetAccountPreferences"
         preferences.hasAcknowledgedSaveNotice = false
+        notifications.accountGone()
     }
 
     override fun continueAfterRestore() {

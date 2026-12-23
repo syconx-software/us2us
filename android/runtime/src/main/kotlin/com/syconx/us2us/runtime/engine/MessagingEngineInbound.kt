@@ -31,6 +31,9 @@ internal class InboundOutcome(val peer: AccountId) {
     var listChanged = false
     var messagesChanged = false
     var newMessage = false
+
+    /** What a notification would announce (§4.8): the kinds a contact's app marks. */
+    var notifiable = false
     val notices = ArrayList<SystemNotice>()
     var safetyNumberChanged = false
     var typing: Boolean? = null
@@ -196,6 +199,8 @@ private fun MessagingEngine.receiveData(
             outcome.newMessage = true
             if (state == ContactState.ACCEPTED && InboundRules.hasAttachment(data)) outcome.downloads = true
             if (InboundRules.wantsDeliveryReceipt(message.content, state)) {
+                // The same messages a contact's app marks for a notification (§4.8).
+                outcome.notifiable = settings.notifications
                 tx.outbox.enqueue(InboundRules.receipt(ReceiptMessage.Type.DELIVERY, listOf(stored.message.messageId)), message.sender, now = now)
                 outcome.wakeOutbox = true
             }
@@ -332,6 +337,7 @@ private fun MessagingEngine.apply(outcome: InboundOutcome, now: Instant) {
     if (outcome.messagesChanged || outcome.notices.isNotEmpty()) emit(EngineChange.Messages(peer))
     if (outcome.listChanged) emit(EngineChange.Conversations)
     if (outcome.newMessage) emit(EngineChange.NewMessage(peer))
+    if (outcome.notifiable) emit(EngineChange.Notifiable(peer))
     if (outcome.downloads) startDownloads()
     if (outcome.wakeOutbox) outboxWake.signal()
     mirrorNoticeDeadline(peer)
@@ -393,9 +399,9 @@ internal fun MessagingEngine.sendProfileIfExchanged(account: AccountId, tx: Stor
 }
 
 /**
- * The complete `ProfileUpdate` (§8.7): the display name and presence setting from the runtime
- * state, the username and the profile picture (§8.9) from the account in the vault. Every field
- * is set; the deprecated `avatar` (field 2) never is.
+ * The complete `ProfileUpdate` (§8.7): the display name, the presence setting and whether
+ * notifications are on (§4.8) from the runtime state, the username and the profile picture (§8.9)
+ * from the account in the vault. Every field is set; the deprecated `avatar` (field 2) never is.
  */
 internal fun MessagingEngine.ownProfile(tx: StorageTransaction, now: Instant): Content {
     val account = tx.account.load() ?: engineFailure(EngineError.STOPPED)
@@ -405,6 +411,7 @@ internal fun MessagingEngine.ownProfile(tx: StorageTransaction, now: Instant): C
         displayName = user.displayName.utf8Prefix(ContentLimits.MAX_DISPLAY_NAME_BYTES)
         username = account.username.value
         presenceSharing = user.presenceSharing
+        notify = user.notifications
         updatedAt = now.toEpochMilli()
         picture?.let { profileAvatar = it }
     }

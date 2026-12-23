@@ -249,9 +249,11 @@
     <!-- preview.display.hero -->
     <string name="common_preview_display_hero">Two ends. One line.</string>
     <!-- preview.display.titleL -->
-    <string name="common_preview_display_titlel">No notifications. On purpose.</string>
+    <string name="common_preview_display_titlel">Off until you say so.</string>
     <!-- preview.display.verified -->
     <string name="common_preview_display_verified">Line verified.</string>
+    <!-- push.new_message — The whole text of a notification (docs/copy/notifications.md §4): the relay's message names this key (apns loc-key, PROTOCOL §4.8) and the app posts the same text itself during the background grace period. Never a sender, a preview or a count. -->
+    <string name="common_push_new_message">New message</string>
     <!-- report.action — Opens the report sheet (proposed): the contact screen's and 4.4's “…” menus, beside Engelle in every block confirmation. -->
     <string name="common_report_action">Report</string>
     <!-- request.accept -->

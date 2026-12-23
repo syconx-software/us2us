@@ -10,6 +10,8 @@
     <string name="settings_a11y_backup_generated_hidden">Hidden</string>
     <!-- a11y.backup.strength -->
     <string name="settings_a11y_backup_strength">Password strength</string>
+    <!-- a11y.notifications.preview — VoiceOver: the picture of the notification in “Bildirimleri açmadan önce”. -->
+    <string name="settings_a11y_notifications_preview">Sample notification: us2us, New message</string>
     <!-- a11y.ownQR -->
     <string name="settings_a11y_ownqr">Your QR code</string>
     <!-- a11y.restore.fileOK -->
@@ -25,9 +27,9 @@
     <!-- about.principle.e2e.detail -->
     <string name="settings_about_principle_e2e_detail">The server only carries envelopes it can\'t open; anything not fetched within 14 days is deleted.</string>
     <!-- about.principle.noNotifications -->
-    <string name="settings_about_principle_nonotifications">No notifications. On purpose.</string>
+    <string name="settings_about_principle_nonotifications">Notifications off by default</string>
     <!-- about.principle.noNotifications.detail -->
-    <string name="settings_about_principle_nonotifications_detail">Messages arrive only while the app is open.</string>
+    <string name="settings_about_principle_nonotifications_detail">Apple and Google are told nothing unless you turn them on.</string>
     <!-- about.principle.noTracking -->
     <string name="settings_about_principle_notracking">No number, no ads, no tracking</string>
     <!-- about.principle.noTracking.detail -->
@@ -233,6 +235,98 @@
     <string name="settings_faceid_enable_title">Enter your code for Face ID</string>
     <!-- faceID.enabled.toast — 7.1 toast after the code turned Face ID on. -->
     <string name="settings_faceid_enabled_toast">Face ID is on.</string>
+    <!-- notifications.before.intro — “Bildirimleri açmadan önce” sheet: the first lines. -->
+    <string name="settings_notifications_before_intro">Turning notifications on gives up a little of your privacy. Here is exactly what changes, so you can decide.</string>
+    <!-- notifications.before.intro.review — “Kim ne görür” sheet (the same content, read from the page at any time): the first lines. -->
+    <string name="settings_notifications_before_intro_review">This is what is visible, and to whom, while notifications are on.</string>
+    <!-- notifications.before.notNow — “Bildirimleri açmadan önce” sheet: the secondary button; nothing changes. -->
+    <string name="settings_notifications_before_notnow">Not now</string>
+    <!-- notifications.before.same.body — “Bildirimleri açmadan önce” sheet: what stays as it is. -->
+    <string name="settings_notifications_before_same_body">Your messages stay end-to-end encrypted. Tapping the notification opens the app behind your secret code, as always. Message requests and community messages don\'t notify.</string>
+    <!-- notifications.before.same.title — “Bildirimleri açmadan önce” sheet: what stays as it is — the row's title. -->
+    <string name="settings_notifications_before_same_title">What doesn\'t change</string>
+    <!-- notifications.before.says.body — “Bildirimleri açmadan önce” sheet: under the picture of the notification. The quoted words are push.new_message. -->
+    <string name="settings_notifications_before_says_body">Only “New message”. Never who wrote, what they wrote, or how many messages there are. Until you open the app you get a single notification, however many messages arrive.</string>
+    <!-- notifications.before.says.label — “Bildirimleri açmadan önce” sheet: section label above the picture of the notification. -->
+    <string name="settings_notifications_before_says_label">What the notification says</string>
+    <!-- notifications.before.title — “Bildirimleri açmadan önce” sheet: the title (the only way to turn notifications on; before the system's permission question). -->
+    <string name="settings_notifications_before_title">Before you turn them on</string>
+    <!-- notifications.before.title.review — The same sheet opened from “Bildirim açıkken kim ne görür?” while notifications are on: the title. -->
+    <string name="settings_notifications_before_title_review">Who sees what</string>
+    <!-- notifications.before.turnOn — “Bildirimleri açmadan önce” sheet: the primary button; the system's permission question follows. -->
+    <string name="settings_notifications_before_turnon">Turn notifications on</string>
+    <!-- notifications.before.undo.body — “Bildirimleri açmadan önce” sheet: turning them off again. -->
+    <string name="settings_notifications_before_undo_body">You can turn notifications off at any time; your notification address is deleted from our server right away.</string>
+    <!-- notifications.before.undo.title — “Bildirimleri açmadan önce” sheet: turning them off again — the row's title. -->
+    <string name="settings_notifications_before_undo_title">If you change your mind</string>
+    <!-- notifications.before.who.contacts.body — “Bildirimleri açmadan önce” sheet: what the contacts' apps learn (ProfileUpdate.notify). -->
+    <string name="settings_notifications_before_who_contacts_body">Their apps learn that you have notifications on, and mark the messages they send you accordingly.</string>
+    <!-- notifications.before.who.contacts.title — “Bildirimleri açmadan önce” sheet: the user's accepted contacts. -->
+    <string name="settings_notifications_before_who_contacts_title">Your contacts</string>
+    <!-- notifications.before.who.label — “Bildirimleri açmadan önce” sheet: section label above the three rows. -->
+    <string name="settings_notifications_before_who_label">Who sees what</string>
+    <!-- notifications.before.who.platforms.body — “Bildirimleri açmadan önce” sheet, iPhone: what Apple and Google see. -->
+    <string name="settings_notifications_before_who_platforms_body">The notification travels through Google\'s Firebase service and Apple\'s push service. Both can see that this phone has us2us and when a notification reaches it. They can\'t see who wrote or what.</string>
+    <!-- notifications.before.who.platforms.title — “Bildirimleri açmadan önce” sheet, iPhone: the companies a notification passes through. -->
+    <string name="settings_notifications_before_who_platforms_title">Apple and Google</string>
+    <!-- notifications.before.who.server.body — “Bildirimleri açmadan önce” sheet: what the relay stores and learns (PROTOCOL §4.8). -->
+    <string name="settings_notifications_before_who_server_body">It stores this phone\'s notification address with your account, and learns which of the envelopes sent to you are messages. It still can\'t see their content or who sent them.</string>
+    <!-- notifications.before.who.server.title — “Bildirimleri açmadan önce” sheet: the relay. -->
+    <string name="settings_notifications_before_who_server_title">The us2us server</string>
+    <!-- notifications.caption.off — 7.1 › Bildirimler: under the switch while off (iPhone: a notification would pass through Apple and Google). -->
+    <string name="settings_notifications_caption_off">Off. Your messages arrive when you open the app; Apple and Google are told nothing.</string>
+    <!-- notifications.caption.on — 7.1 › Bildirimler: under the switch while on. The quoted words are the notification's text (push.new_message). -->
+    <string name="settings_notifications_caption_on">On. When a message arrives while the app is closed you get a single notification that says only “New message”, and no other until you open the app.</string>
+    <!-- notifications.denied — 7.1 › Bildirimler: the phone's settings refuse notifications for us2us (asked and refused, or turned off later). -->
+    <string name="settings_notifications_denied">Notifications are blocked for us2us in your phone\'s settings. Allow them there to get notifications.</string>
+    <!-- notifications.failed.off — 7.1 › Bildirimler: could not be turned off (it needs a connection; notifications stay on). -->
+    <string name="settings_notifications_failed_off">Couldn\'t turn notifications off. Check your connection and try again.</string>
+    <!-- notifications.failed.on — 7.1 › Bildirimler: could not be turned on (no connection, Firebase or the relay did not answer). -->
+    <string name="settings_notifications_failed_on">Couldn\'t turn notifications on right now. Check your connection and try again.</string>
+    <!-- notifications.footnote.newPhone — 7.1 › Bildirimler: footnote after a restore or a transfer — the setting belongs to the phone. -->
+    <string name="settings_notifications_footnote_newphone">Notifications are off on this phone. The setting doesn\'t move with your account.</string>
+    <!-- notifications.footnote.on — 7.1 › Bildirimler: footnote while on — what never notifies (PROTOCOL §4.8). -->
+    <string name="settings_notifications_footnote_on">Messages from contacts on an older version don\'t notify until they update the app. Neither do message requests or community messages.</string>
+    <!-- notifications.off.body — 7.1 › Bildirimler: the confirmation before turning off, the paragraph. -->
+    <string name="settings_notifications_off_body">Your notification address is deleted from our server. Your messages arrive when you open the app.</string>
+    <!-- notifications.off.confirm — 7.1 › Bildirimler: the confirmation's button; it spins while the relay answers. -->
+    <string name="settings_notifications_off_confirm">Turn off</string>
+    <!-- notifications.off.title — 7.1 › Bildirimler: the confirmation before turning off (Doto sheet title). -->
+    <string name="settings_notifications_off_title">Turn notifications off?</string>
+    <!-- notifications.openSettings — 7.1 › Bildirimler: the button to the phone's settings, under the note about the refused permission. -->
+    <string name="settings_notifications_opensettings">Open Settings</string>
+    <!-- notifications.preview.now — The picture of the notification in “Bildirimleri açmadan önce”: the time, as the lock screen writes it (lower case). -->
+    <string name="settings_notifications_preview_now">now</string>
+    <!-- notifications.switch — 7.1 › Bildirimler: the switch. -->
+    <string name="settings_notifications_switch">New message notification</string>
+    <!-- notifications.turnedOff — 7.1 › Bildirimler: toast once the relay forgot the address. -->
+    <string name="settings_notifications_turnedoff">Notifications are off.</string>
+    <!-- notifications.turnedOn — 7.1 › Bildirimler: toast once the relay stored the address. -->
+    <string name="settings_notifications_turnedon">Notifications are on. You\'ll be told when a message arrives while the app is closed.</string>
+    <!-- notifications.turningOn — 7.1 › Bildirimler: under the switch while the permission, Firebase and the relay answer. -->
+    <string name="settings_notifications_turningon">Turning notifications on…</string>
+    <!-- notifications.unavailable — 7.1 › Bildirimler: this build was made without a Firebase project (Config/Firebase.xcconfig). -->
+    <string name="settings_notifications_unavailable">Notifications aren\'t available in this build.</string>
+    <!-- notifications.unsupported — 7.1 › Bildirimler: the relay has no Firebase key (404 from PUT /v1/accounts/me/push). -->
+    <string name="settings_notifications_unsupported">This server doesn\'t offer notifications.</string>
+    <!-- notifications.who — 7.1 › Bildirimler: the row that opens “Bildirimleri açmadan önce” again, to read. -->
+    <string name="settings_notifications_who">Who sees what while they\'re on?</string>
+    <!-- notifications.why — 7.1 › Bildirimler: the row that opens the explanation. -->
+    <string name="settings_notifications_why">Why do notifications start off?</string>
+    <!-- notifications.why.lead — “Bildirimler neden kapalı geliyor?” sheet: the label above the three steps. -->
+    <string name="settings_notifications_why_lead">While notifications are off</string>
+    <!-- notifications.why.p1 — “Bildirimler neden kapalı geliyor?” sheet: first paragraph. -->
+    <string name="settings_notifications_why_p1">To send you a notification, an app has to tell Apple (iPhone) or Google (Android): “there\'s a notification for this phone.” Even if the notification itself is empty, that puts on record that you use the app and when you are notified. It also forces the app\'s server to know which account belongs to which phone.</string>
+    <!-- notifications.why.step1 — “Bildirimler neden kapalı geliyor?” sheet: step 1. -->
+    <string name="settings_notifications_why_step1">When you open the app, your phone connects to our server.</string>
+    <!-- notifications.why.step2 — “Bildirimler neden kapalı geliyor?” sheet: step 2. -->
+    <string name="settings_notifications_why_step2">It picks up the encrypted messages waiting for you, and they are deleted from the server right away.</string>
+    <!-- notifications.why.step3 — “Bildirimler neden kapalı geliyor?” sheet: step 3. -->
+    <string name="settings_notifications_why_step3">When you close the app, the connection closes too. Nobody else is told anything.</string>
+    <!-- notifications.why.title — “Bildirimler neden kapalı geliyor?” sheet: the title. -->
+    <string name="settings_notifications_why_title">Why they start off</string>
+    <!-- notifications.why.tradeoff — “Bildirimler neden kapalı geliyor?” sheet: the trade-off, last paragraph. -->
+    <string name="settings_notifications_why_tradeoff">The trade-off: while the app is closed, you won\'t see that a message arrived. If you\'d rather know, you can turn notifications on; we show you exactly what changes before you do.</string>
     <!-- restore.cancel -->
     <string name="settings_restore_cancel">Cancel</string>
     <!-- restore.cancel.action -->
@@ -387,6 +481,12 @@
     <string name="settings_language">Language</string>
     <!-- settings.language.system -->
     <string name="settings_language_system">Device language</string>
+    <!-- settings.notifications — 7.1 › Gizlilik: the row and the title of its page (docs/copy/notifications.md §2). -->
+    <string name="settings_notifications">Notifications</string>
+    <!-- settings.notifications.off — 7.1 › Gizlilik › Bildirimler: the row's detail while notifications are off (the default). -->
+    <string name="settings_notifications_off">Off</string>
+    <!-- settings.notifications.on — 7.1 › Gizlilik › Bildirimler: the row's detail while notifications are on. -->
+    <string name="settings_notifications_on">On</string>
     <!-- settings.presence -->
     <string name="settings_presence">Activity status</string>
     <!-- settings.presence.accepted -->

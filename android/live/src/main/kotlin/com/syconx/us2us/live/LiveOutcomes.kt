@@ -17,6 +17,8 @@ import com.syconx.us2us.domain.BackupOpenResult
 import com.syconx.us2us.domain.BackupPasswordError
 import com.syconx.us2us.domain.BackupPasswordRules
 import com.syconx.us2us.domain.MessengerException
+import com.syconx.us2us.domain.NotificationFailure
+import com.syconx.us2us.domain.NotificationFailureException
 import com.syconx.us2us.domain.RestoreAccessCheck
 import com.syconx.us2us.domain.RestoreFailure
 import com.syconx.us2us.domain.SecretCodeError
@@ -90,6 +92,16 @@ object LiveOutcomes {
             RestoreFailure.BackupDamaged, RestoreFailure.TransferFailed -> BackupOpenResult.Damaged
             null -> BackupOpenResult.Unverified
         }
+    }
+
+    /**
+     * Why notifications could not be turned on or off (PROTOCOL §4.8): a relay that offers none
+     * answers `404`; anything else (no connection, the relay busy, the app locked) changed nothing
+     * and may be tried again.
+     */
+    fun notificationFailure(error: Throwable): NotificationFailureException {
+        val unsupported = error is RelayException && error.httpStatus == 404
+        return NotificationFailureException(if (unsupported) NotificationFailure.RelayUnsupported else NotificationFailure.Failed, error)
     }
 
     /** The relay's answers to a restore's token rotation that mean the backup's token is revoked for good (the same answers the runtime counts as “account gone”): 401 / 404. */

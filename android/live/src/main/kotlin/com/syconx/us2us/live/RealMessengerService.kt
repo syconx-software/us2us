@@ -1524,6 +1524,28 @@ class RealMessengerService(
         recomputeChats()
     }
 
+    // MARK: Notifications (PROTOCOL §4.8)
+
+    override val notificationsEnabled: StateFlow<Boolean> = runtime.settings.mapState { it.notifications }
+
+    override suspend fun registerNotificationAddress(address: String): Unit = withContext(main) {
+        notificationChange { runtime.registerNotificationAddress(address) }
+    }
+
+    override suspend fun turnNotificationsOff(): Unit = withContext(main) {
+        notificationChange { runtime.turnNotificationsOff() }
+    }
+
+    private suspend inline fun notificationChange(change: () -> Unit) {
+        try {
+            change()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw LiveOutcomes.notificationFailure(e)
+        }
+    }
+
     override suspend fun backupEstimate(): BackupEstimate {
         val day = LocalDate.now(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("yyyy-MM-dd", Locale.ROOT))
         val count = runtime.chats.value.size

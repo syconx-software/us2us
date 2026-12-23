@@ -11,4 +11,10 @@
     <string name="settings_android_transfer_localnetwork_settings">us2us may not use the local network, so the two phones cannot reach each other. Allow it in the app’s settings under Permissions, then come back.</string>
     <string name="settings_android_transfer_localnetwork_allow">Allow</string>
     <string name="settings_android_transfer_localnetwork_opensettings">Open Settings</string>
+    <!-- 7.1 › Bildirimler › “Kim ne görür”: on Android the notification travels through Google alone
+         (docs/copy/notifications.md §3; its apostrophes, as in the texts shared with iOS around it). -->
+    <string name="settings_android_notifications_who_google_title" translatable="false">Google</string>
+    <string name="settings_android_notifications_who_google_body">The notification travels through Google\'s Firebase service. Google can see that this phone has us2us and when a notification reaches it. It can\'t see who wrote or what.</string>
+    <!-- 7.1 › Bildirimler: a phone without Google Play services (docs/copy/notifications.md §5). -->
+    <string name="settings_android_notifications_noplay">This phone has no Google Play services, and notifications can\'t work without them. Your messages still arrive when you open the app.</string>
 </resources>

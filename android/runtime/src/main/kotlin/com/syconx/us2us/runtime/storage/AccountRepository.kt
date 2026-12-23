@@ -94,6 +94,7 @@ internal object LocalAccountCodec {
             .put("accessKey", base64(account.accessKey.toBytes()))
             .put("displayName", account.displayName)
             .put("presenceSharing", account.presenceSharing)
+            .put("notify", account.notify)
             .put("profilePicture", account.profilePicture?.let { base64(it.toProto().toByteArray()) } ?: JSONObject.NULL)
             .put("showPictureInSearch", account.showPictureInSearch)
             .put("avatarVersion", account.avatarVersion)
@@ -118,6 +119,8 @@ internal object LocalAccountCodec {
             accessKey = AccessKey(unbase64(json.getString("accessKey"))),
             displayName = json.getString("displayName"),
             presenceSharing = json.getBoolean("presenceSharing"),
+            // Absent in accounts saved before notifications existed: off (§4.8).
+            notify = json.optBoolean("notify", false),
             profilePicture = if (json.isNull("profilePicture")) null else ProfilePicture.parse(unbase64(json.getString("profilePicture"))),
             showPictureInSearch = json.getBoolean("showPictureInSearch"),
             avatarVersion = json.getLong("avatarVersion"),

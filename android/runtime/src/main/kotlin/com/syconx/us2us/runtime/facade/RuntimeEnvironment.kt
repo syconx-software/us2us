@@ -34,6 +34,16 @@ fun interface NetworkWatching {
     fun start(onChange: (Boolean) -> Unit)
 }
 
+/**
+ * Shows the fixed "New message" notification from the phone itself (PROTOCOL.md §5.4): for a
+ * message that arrives while the app still receives in the background grace period, where the
+ * relay, with the connection open, sends none. Called at most once per background period, and
+ * only while notifications are on (§4.8).
+ */
+fun interface AwayMessageNotifying {
+    fun messageArrivedWhileAway()
+}
+
 /** Opens (creating on first use) the encrypted storage with the vault's DEK. */
 fun interface StorageOpener {
     fun open(layout: StorageLayout, key: SecretKeyMaterial, now: Instant): LocalStorage.Opened
@@ -64,6 +74,8 @@ data class RuntimeEnvironment(
      * it too when the socket is refused, and stops connecting once it is.
      */
     val updates: UpdateRequirement = UpdateRequirement(),
+    /** The local notification of the background grace period (§5.4); `null` shows none. */
+    val awayNotifier: AwayMessageNotifying? = null,
 ) {
     val storageLayout: StorageLayout get() = StorageLayout.standard(directories)
 
@@ -75,10 +87,15 @@ data class RuntimeEnvironment(
          * The app's environment: files under `noBackupFilesDir`, Keystore-sealed items, biometric
          * quick unlock through [biometrics], the relay at [relayUrl] (https, or http to the loopback
          * for a local relay), the network watcher and the exact wipe alarm. The app's manifest
-         * declares `ACCESS_NETWORK_STATE`.
+         * declares `ACCESS_NETWORK_STATE`. [awayNotifier] shows the grace period's notice (§5.4).
          */
         @RequiresPermission(Manifest.permission.ACCESS_NETWORK_STATE)
-        fun production(context: Context, relayUrl: String, biometrics: BiometricKeyProtector): RuntimeEnvironment {
+        fun production(
+            context: Context,
+            relayUrl: String,
+            biometrics: BiometricKeyProtector,
+            awayNotifier: AwayMessageNotifying? = null,
+        ): RuntimeEnvironment {
             val application = context.applicationContext ?: context
             val watcher = NetworkPathWatcher(application)
             val updates = UpdateRequirement()
@@ -90,6 +107,7 @@ data class RuntimeEnvironment(
                 network = NetworkWatching { onChange -> watcher.start(onChange) },
                 wipeScheduler = AlarmWipeScheduler(application),
                 updates = updates,
+                awayNotifier = awayNotifier,
             )
         }
     }

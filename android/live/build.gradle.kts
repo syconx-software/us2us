@@ -54,6 +54,9 @@ dependencies {
     // The runtime's biometric prompt is shown over a FragmentActivity.
     implementation(libs.fragment.ktx)
     implementation(libs.kotlinx.coroutines.android)
+    // Notifications for users who turn them on (PROTOCOL §4.8). Nothing of it runs before that:
+    // no init provider, no auto-init, its receiver off (see the manifest).
+    implementation(libs.firebase.messaging)
 
     testImplementation(testFixtures(project(":core")))
     testImplementation(libs.robolectric)

@@ -107,8 +107,17 @@ interface MessagingBackend {
      */
     val announcesProfileChanges: Boolean get() = false
 
-    /** The display name and presence setting the backend's account keeps (and announces, see [announcesProfileChanges]). */
-    suspend fun updateProfile(displayName: String, presenceSharing: Boolean) {}
+    /**
+     * The display name, the presence setting and whether notifications are on (§4.8), as the
+     * backend's account keeps them (and announces, see [announcesProfileChanges]).
+     */
+    suspend fun updateProfile(displayName: String, presenceSharing: Boolean, notifications: Boolean) {}
+
+    /** `PUT /v1/accounts/me/push` (§4.8): the relay stores this phone's notification address. */
+    suspend fun setNotificationAddress(address: String)
+
+    /** `DELETE /v1/accounts/me/push` (§4.8): the relay forgets it; succeeds whether or not it held one. */
+    suspend fun removeNotificationAddress()
 
     suspend fun uploadAttachment(file: File, kind: Attachment.Kind, contentType: String, fileName: String?): Attachment
 

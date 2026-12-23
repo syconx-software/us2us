@@ -58,6 +58,9 @@ class FakeRelay(private val registerDifficulty: Int = 4, private val messageDiff
 
         /** §4.5: the signed envelope key record, served as published. */
         var envelopeKey: JsonObject? = null
+
+        /** §4.8: the notification address the account stored; `null` while it has none. */
+        var notificationAddress: String? = null
     }
 
     private class Blob(val bytes: ByteArray, val deleteToken: String)
@@ -84,6 +87,12 @@ class FakeRelay(private val registerDifficulty: Int = 4, private val messageDiff
 
     /** How each sealed send was authorized, in order: `"access-key"` or `"pow"`, per recipient. */
     private val deliveries = CopyOnWriteArrayList<Pair<AccountId, String>>()
+
+    /** The stored sends that asked for a notification (`notify=1`, §4.8), in order: the recipients. */
+    val notifyingSends = CopyOnWriteArrayList<AccountId>()
+
+    /** The notification address [accountId] stored (`PUT /v1/accounts/me/push`); `null` when it has none. */
+    fun notificationAddressOf(accountId: AccountId): String? = synchronized(lock) { accounts[accountId]?.notificationAddress }
 
     /** Server-side connection indices that carried authenticated or anonymous requests. */
     private val authenticatedConnections = HashSet<Int>()
@@ -126,6 +135,10 @@ class FakeRelay(private val registerDifficulty: Int = 4, private val messageDiff
     /** Behave like a relay from before §4.12: the avatar paths are unknown (`404`). */
     @Volatile
     var avatarsSupported = true
+
+    /** Behave like a relay without a Firebase key: it sends no notifications and `PUT …/push` is `404` (§4.8). */
+    @Volatile
+    var notificationsSupported = true
 
     /**
      * Behave like a relay from before client-chosen tokens (§4.3): a rotation ignores the body,
@@ -294,6 +307,8 @@ class FakeRelay(private val registerDifficulty: Int = 4, private val messageDiff
             r.method == "PUT" && p == listOf("accounts", "me", "username") -> changeUsername(authenticate(r), r)
             r.method == "POST" && p == listOf("accounts", "me", "token") -> rotateToken(authenticate(r), r)
             r.method == "PUT" && p == listOf("accounts", "me", "access-key") -> setAccessKey(authenticate(r), r)
+            r.method == "PUT" && p == listOf("accounts", "me", "push") -> setNotificationAddress(authenticate(r), r)
+            r.method == "DELETE" && p == listOf("accounts", "me", "push") -> removeNotificationAddress(authenticate(r))
             r.method == "DELETE" && p == listOf("accounts", "me") -> deleteAccount(authenticate(r))
             p.size == 3 && p[0] == "accounts" && p[2] == "avatar" && !avatarsSupported -> unknownAvatarPath(r)
             r.method == "PUT" && p == listOf("accounts", "me", "avatar") -> putAvatar(authenticate(r), r)
@@ -404,12 +419,27 @@ class FakeRelay(private val registerDifficulty: Int = 4, private val messageDiff
 
     private fun replaceToken(account: Account, hash: ByteArray) {
         account.tokenHash = hash
+        // §4.8: the phone that held the old token is not notified any more.
+        account.notificationAddress = null
         account.socket?.close(4401, "token rotated")
     }
 
     private fun setAccessKey(account: Account, r: RecordedRequest): MockResponse {
         val value = body(r)["accessKeyHash"] ?: throw Failure(400, "bad_request", "accessKeyHash missing")
         account.accessKeyHash = if (value is JsonNull) null else Base64Url.decode(value.jsonPrimitive.content, 32)
+        return noContent()
+    }
+
+    private fun setNotificationAddress(account: Account, r: RecordedRequest): MockResponse {
+        if (!notificationsSupported) throw Failure(404, "not_found", "notifications are not offered")
+        val address = body(r)["address"]?.jsonPrimitive?.content ?: throw Failure(400, "bad_request", "address missing")
+        if (!NOTIFICATION_ADDRESS.matches(address)) throw Failure(400, "bad_request", "malformed address")
+        account.notificationAddress = address
+        return noContent()
+    }
+
+    private fun removeNotificationAddress(account: Account): MockResponse {
+        account.notificationAddress = null
         return noContent()
     }
 
@@ -597,6 +627,8 @@ class FakeRelay(private val registerDifficulty: Int = 4, private val messageDiff
                     throw Failure(403, "access_denied", "wrong access key")
                 }
                 deliveries += to to "access-key"
+                // §4.8: honoured only with an access key, never for an ephemeral send or a request.
+                if (r.url.queryParameter("notify") == "1") notifyingSends += to
             }
             pow != null -> {
                 val split = pow.lastIndexOf(':')
@@ -764,6 +796,9 @@ class FakeRelay(private val registerDifficulty: Int = 4, private val messageDiff
     private companion object {
         val AVATAR_LENGTHS = setOf(8192, 16384, 32768, 49152)
         const val AVATAR_MAX_LENGTH = 49152
+
+        /** §4.8: 16–4096 characters of `A-Z a-z 0-9 _ : . -`. */
+        val NOTIFICATION_ADDRESS = Regex("[A-Za-z0-9_:.-]{16,4096}")
     }
 
     private fun error(status: Int, code: String, message: String) = json(

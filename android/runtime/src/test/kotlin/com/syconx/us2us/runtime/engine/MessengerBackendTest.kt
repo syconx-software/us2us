@@ -319,6 +319,57 @@ class MessengerBackendTest {
     }
 
     @Test
+    fun notificationsEndToEndTheRelayHoldsTheAddressAndOnlyAContactThatAskedGetsMarkedMessages() = runBlocking {
+        coroutineScope {
+            val factory = RelayBackendFactory(relay.url)
+            val bob = Phone(temporary.newFolder())
+            bob.start(factory.register(Username("bob"), bob.storage))
+            val bobId = bob.backend.accountId
+            eventually { bob.supervisor.status.value == ConnectionStatus.Open }
+            val alice = TestClient.register(relay.url, "alice", this)
+            alice.awaitUpToDate()
+            alice.messenger.findByUsername("bob")
+            alice.messenger.sendText(bobId, "ilk")
+            eventually { bob.engine.messages(alice.accountId).isNotEmpty() }
+            bob.engine.acceptRequest(alice.accountId)
+            eventually(message = "profiles exchanged") { alice.messenger.contact(bobId)?.profileReceived == true }
+            alice.messenger.sendText(bobId, "sessiz")
+            assertTrue("off by default: nothing is marked", relay.notifyingSends.isEmpty())
+            assertNull(relay.notificationAddressOf(bobId))
+
+            // Bob turns notifications on: the relay holds his address and Alice's app learns it.
+            bob.engine.registerNotificationAddress("fid_cT9aQ2xLr0u-ZkP4e1")
+            assertEquals("fid_cT9aQ2xLr0u-ZkP4e1", relay.notificationAddressOf(bobId))
+            eventually(message = "alice learns") { alice.messenger.contact(bobId)?.notify == true }
+            assertTrue(bob.storage.read { it.account.load()!! }.notify)
+            alice.messenger.sendText(bobId, "uyan")
+            assertEquals(listOf(bobId), relay.notifyingSends.toList())
+
+            // What Bob sends is marked by what Alice asked for: nothing yet, then she turns them on too.
+            bob.engine.send(OutgoingContent.Text("uyandım"), alice.accountId)
+            alice.next { it.content.hasData() && it.content.data.text.body == "uyandım" }
+            assertEquals(listOf(bobId), relay.notifyingSends.toList())
+            alice.messenger.setNotificationAddress("fid_Nw7bV5yHs3m-JdR8t2")
+            alice.messenger.setNotifications(true)
+            eventually(message = "bob learns") { bob.storage.read { it.contacts.get(alice.accountId)!! }.profile.notify }
+            bob.engine.send(OutgoingContent.Text("sen de uyan"), alice.accountId)
+            alice.next { it.content.hasData() && it.content.data.text.body == "sen de uyan" }
+            assertEquals(listOf(bobId, alice.accountId), relay.notifyingSends.toList())
+
+            // Off: the relay forgets the address and Alice's app stops marking.
+            bob.engine.turnNotificationsOff()
+            assertNull(relay.notificationAddressOf(bobId))
+            eventually(message = "alice learns it is off") { alice.messenger.contact(bobId)?.notify == false }
+            assertFalse(bob.storage.read { it.account.load()!! }.notify)
+            alice.messenger.sendText(bobId, "yine sessiz")
+            assertEquals(listOf(bobId, alice.accountId), relay.notifyingSends.toList())
+
+            bob.stop()
+            alice.job.cancelAndJoin()
+        }
+    }
+
+    @Test
     fun everythingSurvivesARelaunch() = runBlocking {
         coroutineScope {
             val factory = RelayBackendFactory(relay.url)

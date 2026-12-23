@@ -95,7 +95,7 @@ class FakeBackendFactory : BackendFactory {
 }
 
 /** An app runtime on a temporary directory, the plain SQL binding and a fake backend. */
-class RuntimeFixture(root: File) {
+class RuntimeFixture(root: File, awayNotifier: AwayMessageNotifying? = null) {
     val clock = ManualClock()
     val factory = FakeBackendFactory()
     val items = InMemorySecureItemStore()
@@ -113,6 +113,7 @@ class RuntimeFixture(root: File) {
         reconnectBackoff = Backoff(base = 1.seconds, cap = 4.seconds, floor = 1.seconds),
         gracePeriod = 30.seconds,
         storage = StorageOpener { layout, key, now -> key.withDataKey { LocalStorage.open(layout, it, now, PlainSqlDriver) } },
+        awayNotifier = awayNotifier,
     )
     val pasteboard = SecurePasteboard(SystemClipboard(org.robolectric.RuntimeEnvironment.getApplication()))
     var runtime = newRuntime()

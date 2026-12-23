@@ -249,9 +249,11 @@
     <!-- preview.display.hero -->
     <string name="common_preview_display_hero">İki uç. Bir hat.</string>
     <!-- preview.display.titleL -->
-    <string name="common_preview_display_titlel">Bildirim yok. Bilerek.</string>
+    <string name="common_preview_display_titlel">Bildirim yok. Sen açmadıkça.</string>
     <!-- preview.display.verified -->
     <string name="common_preview_display_verified">Hat doğrulandı.</string>
+    <!-- push.new_message -->
+    <string name="common_push_new_message">Yeni mesaj var</string>
     <!-- report.action -->
     <string name="common_report_action">Bildir</string>
     <!-- request.accept -->

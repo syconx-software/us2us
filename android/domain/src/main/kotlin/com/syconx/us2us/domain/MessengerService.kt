@@ -30,7 +30,7 @@ import kotlinx.coroutines.flow.flowOf
  * Failures the screens tell apart are thrown as [MessengerException]s (documented per member);
  * anything else thrown means the action did not happen.
  */
-interface MessengerService {
+interface MessengerService : NotificationRegistrar {
     val communities: CommunitiesService? get() = null
     // MARK: Account & onboarding (01–02)
 

@@ -288,11 +288,16 @@ class MessengerBackend internal constructor(
 
     override val announcesProfileChanges: Boolean get() = true
 
-    override suspend fun updateProfile(displayName: String, presenceSharing: Boolean) {
+    override suspend fun updateProfile(displayName: String, presenceSharing: Boolean, notifications: Boolean) {
         val account = messenger.account
         if (account.displayName != displayName) messenger.setDisplayName(displayName)
         if (account.presenceSharing != presenceSharing) messenger.setPresenceSharing(presenceSharing)
+        if (account.notify != notifications) messenger.setNotifications(notifications)
     }
+
+    override suspend fun setNotificationAddress(address: String) = messenger.setNotificationAddress(address)
+
+    override suspend fun removeNotificationAddress() = messenger.removeNotificationAddress()
 
     override suspend fun uploadAttachment(file: File, kind: Attachment.Kind, contentType: String, fileName: String?): Attachment =
         messenger.uploadAttachment(OutgoingAttachment(kind, contentType, { file.inputStream() }, fileName.orEmpty()))

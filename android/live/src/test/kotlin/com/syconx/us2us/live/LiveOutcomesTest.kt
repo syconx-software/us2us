@@ -16,6 +16,7 @@ import com.syconx.us2us.domain.BackupOpenResult
 import com.syconx.us2us.domain.BackupPasswordError
 import com.syconx.us2us.domain.BackupPasswordRules
 import com.syconx.us2us.domain.MessengerException
+import com.syconx.us2us.domain.NotificationFailure
 import com.syconx.us2us.domain.RestoreAccessCheck
 import com.syconx.us2us.domain.RestoreFailure
 import com.syconx.us2us.domain.SecretCodeError
@@ -177,6 +178,19 @@ class LiveOutcomesTest {
         assertNull(RelayEndpoint.debugOverride("https://user:pw@relay.us2us.app"))
         assertNull(RelayEndpoint.debugOverride(null))
         assertNull(RelayEndpoint.debugOverride(""))
+    }
+
+    @Test
+    fun onlyARelayWithoutNotificationsIsToldApartFromAFailure() {
+        // §4.8: a relay that stores no notification addresses answers 404.
+        val unsupported = LiveOutcomes.notificationFailure(relay(404))
+        assertEquals(NotificationFailure.RelayUnsupported, unsupported.failure)
+        // Everything else changed nothing and may be tried again.
+        for (error in listOf(relay(400), relay(401), relay(429), relay(500), relay(503), IOException("offline"), RuntimeException(RuntimeError.Locked))) {
+            val failed = LiveOutcomes.notificationFailure(error)
+            assertEquals(error.toString(), NotificationFailure.Failed, failed.failure)
+            assertSame("the cause is kept for the logs", error, failed.cause)
+        }
     }
 
     private fun relay(status: Int) = RelayException(status, RelayErrorCode.entries.first(), "status $status")
