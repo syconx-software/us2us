@@ -27,9 +27,14 @@ struct RuntimeStateData: Codable, Equatable {
     /// The account moved here from another phone and its communities' members are still to be
     /// told (PROTOCOL.md §5.6). Here, so that a lock or a restart does not lose it.
     var communityMovePending = false
+    /// The notification address (a Firebase installation ID) the relay last
+    /// stored for this phone (§4.8); `nil` while notifications are off. Kept
+    /// so that a new address is sent once and the same one never again.
+    var notificationAddress: String?
 
     private enum CodingKeys: String, CodingKey {
         case settings, pendingAccessKeyRotation, noticeSlots, lastBackupAt, recentStickers, communityMovePending
+        case notificationAddress
     }
 }
 
@@ -54,6 +59,7 @@ extension RuntimeStateData {
             (try? container.decodeIfPresent([String].self, forKey: .recentStickers)) ?? defaults.recentStickers
         communityMovePending =
             (try? container.decodeIfPresent(Bool.self, forKey: .communityMovePending)) ?? defaults.communityMovePending
+        notificationAddress = (try? container.decodeIfPresent(String.self, forKey: .notificationAddress)) ?? nil
     }
 }
 

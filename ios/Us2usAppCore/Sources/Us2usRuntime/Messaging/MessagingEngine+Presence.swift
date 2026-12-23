@@ -172,7 +172,8 @@ extension MessagingEngine {
         emit(.messages(peer))
         guard let key = contact.theirAccessKey, !contact.identityChanged else { return }
         _ = try? await backend.send(
-            BRPContent(data: data), to: peer, requestState: contact.requestState, theirAccessKey: key, ephemeral: true)
+            BRPContent(data: data), to: peer, requestState: contact.requestState, theirAccessKey: key, ephemeral: true,
+            notify: false)
     }
 
     public func stopLiveLocation(_ sessionId: Data, peer: AccountId) throws {

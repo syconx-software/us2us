@@ -101,7 +101,7 @@ extension MessagingEngine {
         guard contact.requestState == .incomingRequest else { throw EngineError.notAllowed }
         _ = try await backend.send(
             .messageRequestResponse(.accept), to: peer, requestState: .incomingRequest,
-            theirAccessKey: contact.theirAccessKey, ephemeral: false)
+            theirAccessKey: contact.theirAccessKey, ephemeral: false, notify: false)
         let now = clock.now()
         var outcome = InboundOutcome(peer: peer)
         try write { tx in
@@ -682,7 +682,7 @@ extension MessagingEngine {
         lastTypingSent[peer] = started ? now : nil
         _ = try? await backend.send(
             BRPContent(typingStarted: started), to: peer, requestState: contact.requestState, theirAccessKey: key,
-            ephemeral: true)
+            ephemeral: true, notify: false)
     }
 
     // MARK: Conversation settings (§8.1, §8.2)
@@ -837,6 +837,8 @@ extension MessagingEngine {
     public func updateUserSettings(_ change: @Sendable (inout UserSettings) -> Void) throws {
         let before = settings
         change(&runtime.settings)
+        // On only once the relay stored the address (§4.8): never by a settings change alone.
+        runtime.settings.notifications = before.notifications
         try stateFile.save(runtime)
         if before.presenceSharing != settings.presenceSharing {
             if !settings.presenceSharing { presence = PresenceTracker() }
@@ -863,6 +865,40 @@ extension MessagingEngine {
             }
         }
         outboxWake.signal()
+    }
+
+    // MARK: Notifications (§4.8)
+
+    /// The notification address the relay last stored for this phone; `nil` while notifications are off.
+    public func notificationAddress() -> String? { runtime.notificationAddress }
+
+    /// Stores `token` (the Firebase installation ID this phone registered
+    /// with) on the relay and, if they were off, turns notifications on and
+    /// tells the accepted contacts (§8.7). Nothing is sent for the address
+    /// the relay already has.
+    /// Nothing stays half-on: the setting changes only after the relay
+    /// answered, so a failure leaves everything as it was.
+    public func registerNotificationAddress(_ token: String) async throws {
+        guard !settings.notifications || runtime.notificationAddress != token else { return }
+        try await backend.setNotificationAddress(token)
+        let wasOn = settings.notifications
+        runtime.settings.notifications = true
+        runtime.notificationAddress = token
+        try stateFile.save(runtime)
+        if !wasOn { try announceProfileChange() }
+    }
+
+    /// Turns notifications off: the relay forgets the address first, then the
+    /// setting changes and the contacts are told. A failure leaves them on,
+    /// so the user is never told "off" while the relay still holds the address.
+    public func turnNotificationsOff() async throws {
+        guard settings.notifications || runtime.notificationAddress != nil else { return }
+        try await backend.removeNotificationAddress()
+        let wasOn = settings.notifications
+        runtime.settings.notifications = false
+        runtime.notificationAddress = nil
+        try stateFile.save(runtime)
+        if wasOn { try announceProfileChange() }
     }
 
     /// Changes our username on the relay (§3.3) and tells the contacts (§8.7).

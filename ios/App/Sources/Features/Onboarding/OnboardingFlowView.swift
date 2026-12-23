@@ -29,6 +29,7 @@ private struct OnboardingFlowHost: View {
         let flow = OnboardingFlowModel(
             messenger: appModel.messenger,
             onFinished: { [weak appModel] in appModel?.didFinishOnboarding() },
+            onRestored: { [weak appModel] in appModel?.notifications.accountArrived() },
             onReturnToLock: { [weak appModel] in appModel?.returnToLock() })
         switch appModel.onboardingEntry {
         case .newCodeAfterRestore: flow.continueAfterRestore()

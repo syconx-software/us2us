@@ -388,11 +388,17 @@ public struct UserSettings: Sendable, Equatable, Codable {
     public var defaultExpireTimerSeconds: UInt32
     /// Download media from accepted contacts automatically.
     public var autoDownloadMedia: Bool
+    /// Notifications (§4.8), default off. A setting of this phone, never of
+    /// the account: no backup or transfer carries it. True only while the
+    /// relay holds this phone's notification address, so it changes through
+    /// ``MessagingEngine/registerNotificationAddress(_:)`` and
+    /// ``MessagingEngine/turnNotificationsOff()`` alone.
+    public var notifications: Bool
 
     public init(
         displayName: String = "", presenceSharing: Bool = true, readReceipts: Bool = true,
         typingIndicators: Bool = true, defaultGhost: GhostSettings? = nil, defaultExpireTimerSeconds: UInt32 = 0,
-        autoDownloadMedia: Bool = true
+        autoDownloadMedia: Bool = true, notifications: Bool = false
     ) {
         self.displayName = displayName
         self.presenceSharing = presenceSharing
@@ -401,11 +407,12 @@ public struct UserSettings: Sendable, Equatable, Codable {
         self.defaultGhost = defaultGhost
         self.defaultExpireTimerSeconds = defaultExpireTimerSeconds
         self.autoDownloadMedia = autoDownloadMedia
+        self.notifications = notifications
     }
 
     private enum CodingKeys: String, CodingKey {
         case displayName, presenceSharing, readReceipts, typingIndicators, defaultGhost, defaultExpireTimerSeconds
-        case autoDownloadMedia
+        case autoDownloadMedia, notifications
     }
 }
 
@@ -428,5 +435,6 @@ extension UserSettings {
             ?? defaults.defaultExpireTimerSeconds
         autoDownloadMedia =
             (try? container.decodeIfPresent(Bool.self, forKey: .autoDownloadMedia)) ?? defaults.autoDownloadMedia
+        notifications = (try? container.decodeIfPresent(Bool.self, forKey: .notifications)) ?? defaults.notifications
     }
 }

@@ -41,6 +41,55 @@ struct ContactProfileTests {
         #expect(profile.applying(update(username: "a", displayName: String(repeating: "x", count: 65))).displayName == nil)
     }
 
+    @Test("a contact asks for notifications in its profile, and only messages are marked (§4.8)")
+    func notifications() throws {
+        let text = BRPContent.text("merhaba")
+        // Off until a ProfileUpdate says so; an update from an older app leaves the field out.
+        #expect(!ContactProfile().notify)
+        #expect(!ContactProfile().asksNotification(for: text))
+        var profile = ContactProfile().applying(update(username: "alice_01"))
+        #expect(!profile.notify)
+
+        var asking = update(username: "alice_01")
+        asking.notify = true
+        profile = profile.applying(asking)
+        #expect(profile.notify)
+        #expect(profile.asksNotification(for: text))
+
+        // Nothing but a message: no receipt, typing, presence, profile or reaction.
+        #expect(!profile.asksNotification(for: BRPContent(receipt: .delivery, messageIds: [Data(repeating: 1, count: 16)])))
+        #expect(!profile.asksNotification(for: BRPContent(typingStarted: true)))
+        #expect(
+            !profile.asksNotification(
+                for: .profileUpdate(displayName: "A", username: alice, presenceSharing: true, notify: true)))
+        var reaction = BRPReaction()
+        reaction.emoji = "👍"
+        reaction.targetMessageID = Data(repeating: 2, count: 16)
+        #expect(!profile.asksNotification(for: BRPContent(data: BRPDataMessage(payload: .reaction(reaction)))))
+
+        // Turning them off again is one more complete update.
+        profile = profile.applying(update(username: "alice_01"))
+        #expect(!profile.notify)
+        #expect(!profile.asksNotification(for: text))
+
+        // The own profile carries the setting, and nothing when it is off.
+        guard case .control(let on) = BRPContent.profileUpdate(
+            displayName: "A", username: alice, presenceSharing: true, notify: true
+        ).body, case .profile(let sent) = on.action
+        else {
+            Issue.record("not a profile update")
+            return
+        }
+        #expect(sent.notify)
+        guard case .control(let off) = BRPContent.profileUpdate(displayName: "A", username: alice, presenceSharing: true).body,
+            case .profile(let quiet) = off.action
+        else {
+            Issue.record("not a profile update")
+            return
+        }
+        #expect(!quiet.notify)
+    }
+
     @Test("a username is a claim until the directory maps it to the sender")
     func usernameClaims() throws {
         var profile = ContactProfile().applying(update(username: "alice_01"))

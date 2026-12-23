@@ -142,6 +142,8 @@ struct Licence: Identifiable, Equatable, Sendable {
         Licence(
             id: "pqkit", component: "pqkit", kind: "MIT · Apache-2.0 · BSD-3-Clause · MPL-2.0",
             resource: "LICENSE.pqkit"),
+        // Linked for the optional notification only (PROTOCOL.md §4.8).
+        Licence(id: "firebase", component: "Firebase", kind: "Apache-2.0 · MIT · zlib", resource: "LICENSE.firebase"),
     ]
 
     var text: String {

@@ -166,9 +166,11 @@ extension Messenger {
     }
 
     /// The complete `ProfileUpdate` (§8.7) with the own username and picture.
-    public func ownProfileUpdate(displayName: String, presenceSharing: Bool, updatedAt: Date = Date()) -> BRPContent {
+    public func ownProfileUpdate(
+        displayName: String, presenceSharing: Bool, notify: Bool = false, updatedAt: Date = Date()
+    ) -> BRPContent {
         .profileUpdate(
-            displayName: displayName, username: account.username, presenceSharing: presenceSharing,
+            displayName: displayName, username: account.username, presenceSharing: presenceSharing, notify: notify,
             picture: account.profilePicture, updatedAt: updatedAt)
     }
 
@@ -180,7 +182,7 @@ extension Messenger {
     /// connection and by maintenance).
     ///
     /// The contacts' copy is the app's to send: a complete `ProfileUpdate`
-    /// (``ownProfileUpdate(displayName:presenceSharing:updatedAt:)``) to every
+    /// (``ownProfileUpdate(displayName:presenceSharing:notify:updatedAt:)``) to every
     /// accepted contact when the picture changed — not for the setting alone
     /// (§8.7).
     ///

@@ -218,9 +218,11 @@ Colour legend 1.1:
 Reference `reference/1.2-bildirim-yok.png` · light `reference/light/1.2-bildirim-yok.png` · data `layout/1.2-bildirim-yok.json`
 
 > **Note (TR):** Boş, kesik çizgili kilit ekranı bildirimi fikri anlatır. Metin yer tutucu; hazır onboarding metinleriniz buraya girecek. Dört durum burada ilk kez, sohbettekiyle aynı ikonlarla tanıtılır.
-> **EN:** The empty, dashed lock-screen notification conveys the idea. The copy is a placeholder; your finished onboarding copy goes here (see `docs/copy/no-push.md`). The four states are introduced here for the first time, with the same icons as in the chat.
+> **EN:** The empty, dashed lock-screen notification conveys the idea. The copy is a placeholder; your finished onboarding copy goes here (see `docs/copy/notifications.md`). The four states are introduced here for the first time, with the same icons as in the chat.
 
-**Purpose.** Explain the deliberate absence of push notifications and introduce the four delivery states.
+**Purpose.** Explain that notifications are off unless the user turns them on, and introduce the four delivery states.
+
+> **Copy since notifications became optional (PROTOCOL.md §4.8):** the app ships the title and paragraph below (`docs/copy/notifications.md` §1, “In the apps”); the layout is the design's. The reference pictures and the element table still show the design's first wording (“Bildirim yok. Bilerek.”).
 
 **Layout.**
 - C5 header (“2 / 3”).
@@ -236,15 +238,15 @@ Reference `reference/1.2-bildirim-yok.png` · light `reference/light/1.2-bildiri
 | 09:41 | 09:41 (live device time, `HH:mm`) |
 | Perşembe, 8 Ekim | Thursday, 8 October (live date, `EEEE, d MMMM`) |
 | bildirim yok | no notifications |
-| Bildirim yok. Bilerek. | No notifications. On purpose. |
-| Bildirimler Apple'ın sunucularından geçer ve kimin ne zaman yazdığına dair iz bırakır. us2us'ta mesajlar yalnızca uygulama açıkken gelir; durumlarını her an açıkça görürsün: | Notifications pass through Apple's servers and leave a trace of who wrote when. In us2us, messages only arrive while the app is open; you can always see exactly where they are: |
+| Bildirim yok. Sen açmadıkça. | Off until you say so. |
+| Bildirimler Apple ve Google'ın sunucularından geçer ve iz bırakır; bu yüzden kapalı gelir, istersen Ayarlar'dan açarsın. Mesajlarının durumunu her an açıkça görürsün: | Notifications pass through Apple's and Google's servers and leave a trace, so they start off; you can turn them on in Settings. You always see where your messages are: |
 | Gönderildi · alıcı açınca iletilecek | Sent · will be delivered when they open the app |
 | İletildi · cihazına ulaştı | Delivered · reached their device |
 | Okundu | Read |
 | İletilemedi · 14 gün içinde açılmadı | Not delivered · not opened within 14 days |
 | Anladım | Got it |
 
-**States & transitions.** “Anladım” / swipe → 1.3; swipe back → 1.1. No permission prompt is ever shown (the app never requests notification permission).
+**States & transitions.** “Anladım” / swipe → 1.3; swipe back → 1.1. No permission prompt is shown here: the app asks for the notification permission only when the user turns notifications on in 7.1 › Gizlilik › Bildirimler, after “Bildirimleri açmadan önce”.
 
 **Animation.** None in the design (static illustration). Page transition as 1.1.
 

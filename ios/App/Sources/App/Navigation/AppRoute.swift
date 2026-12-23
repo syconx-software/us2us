@@ -55,6 +55,9 @@ enum SettingsPage: Hashable, Sendable {
     /// 7.1 › Gizlilik › Engellenenler (proposed): everyone blocked, also
     /// without a chat, each with “Engeli kaldır”.
     case blocked
+    /// 7.1 › Gizlilik › Bildirimler: off until turned on here, after
+    /// “Bildirimleri açmadan önce” (PROTOCOL.md §4.8).
+    case notifications
     /// 7.3 Yedekten geri yükle. Production entry points are 1.1 and 3.3;
     /// inside settings only the DEBUG harness opens it.
     case restore

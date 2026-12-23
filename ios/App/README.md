@@ -201,7 +201,7 @@ read by DEBUG builds only). Without `-U2Start` the route picks the start
 | `requests` · `request:<id>` | 4.3 · 4.4 over 4.3 (`kuzey_dev` `n_aksoy` `hediye_kazan`) |
 | `conversation:<chat>[/<state>]` | `deniz/…` `5.1` `5.1-failed` `5.1-reply` `5.1-attach` `5.1-stickers` (the sticker picker) `5.1-blocked` (the bar with “Engeli kaldır”) `5.1-viewer` `5.1-viewer-zoomed` `5.3` `5.3-incoming` `5.3-confirm` `5.4` `5.4-pending` `5.4-failed` `5.5` `5.6` `5.6-clean` `5.6-captured` · `mert_k/…` `5.2` `5.2-ended` `5.2-opened` `5.2-player` (paused at 0:07) `5.2-player-loading` `5.2-file` (Quick Look) `5.2-file-actions` (5.3 › Dosyalara kaydet) `5.2-remote` `5.2-downloading` `5.2-unavailable` `5.2-preparing` (a video from “+” while it is prepared) `5.2-prepare-failed` (“Tekrar gönder”) `5.2-file-disappearing` (Quick Look without sharing) `5.2-saved` (mert_k saved the PDF: the “Kaydetti” chip) `5.4-saved` (its info, ending in “Kaydedildi”) · `deniz/5.1-save-notice` (the one-time “deniz fotoğrafı kaydettiğini görecek” sheet over the viewer) `5.2-place` (the “Haritada aç” chooser) `5.2-map` (the live-location map: mert_k's demo share and selin_n's) `5.2-map-peer` (mert_k's only, selin_n's phone on this device only) `5.2-map-ask` · `5.2-map-denied` (no location access: the gentle hint) `5.5` (Ghost off) · voice (`deniz/…`, no microphone needed): `5.1-voice-hold` (held, sliding to cancel) `5.1-voice-locked` (hands-free) `5.1-voice-review` (stopped: listen, delete or send) `5.1-voice-hint` (“Kaydetmek için basılı tut”) `5.1-voice-permission` (“Ayarları aç”) `5.1-voice-unplayed` · demos (`-U2ConversationDemo`): `sticker` (a sticker leaves and settles in) `openPhoto` `playVideo` `openFile` `downloadFile` `sendVideo` `sendPhotos` (three photos picked at once, the draft on the first) `playVoice` `openPlace` `openMap` |
 | `safety:<chat>[/<state>]` | `safety` · the contact screen's other tabs: `photos` `documents` · its “…”: `menu` `block` (the confirmation) `blocked` `report` `report-address` (no e-mail: the address, the block followed) · `safety-verified` `changed` `confirm-accept` `confirm` `confirm-remove` · `scan` `mismatch` `mycode` `denied` `torch` · `verified` `verified-manual` · add by QR: `contact-scan` `contact-unknown` `contact-own` `contact-mycode` `contact-verified` · scripted: `flow-match` `flow-mismatch` `flow-manual` `flow-remove` `flow-contact` |
-| `settings` · `settings:<state>` | `7.1` `7.1-end` `7.1-access` `7.1-access-checking` `7.1-access-unanswered` `7.1-blocked` (bora and lale blocked: Engellenenler · 2) `qr` `erase` `erase-failed` · `blocked` (7.1 › Engellenenler: bora with a chat, lale without) `blocked-empty` · `avatar` `avatar-crop` (full-screen profile picture picker, framing screen) · pickers `presence` `autolock` `ghost` `disappearing` `theme` `language` · `7.2` `7.2-empty` `7.2-weak` `7.2-generated` `7.2-revealed` `7.2-copied` `7.2-confirm` `7.2-mismatch` `7.2-exporting` · `7.3` `7.3-pick` `7.3-password` `7.3-wrong` `7.3-done` `7.3-cancel` · `code` `code-wrong` `code-new` `code-weak` `code-confirm` `code-mismatch` · `faceid` · `about` |
+| `settings` · `settings:<state>` | `7.1` `7.1-end` `7.1-access` `7.1-access-checking` `7.1-access-unanswered` `7.1-blocked` (bora and lale blocked: Engellenenler · 2) `qr` `erase` `erase-failed` · `blocked` (7.1 › Engellenenler: bora with a chat, lale without) `blocked-empty` · `notifications` (7.1 › Bildirimler, off) `notifications-on` `notifications-before` (“Bildirimleri açmadan önce”) `notifications-who` `notifications-why` `notifications-off` (on, with “Bildirimler kapatılsın mı?”) `notifications-turningOn` `notifications-denied` `notifications-blocked` `notifications-failed` `notifications-unsupported` `notifications-unavailable` `notifications-moved` · `avatar` `avatar-crop` (full-screen profile picture picker, framing screen) · pickers `presence` `autolock` `ghost` `disappearing` `theme` `language` · `7.2` `7.2-empty` `7.2-weak` `7.2-generated` `7.2-revealed` `7.2-copied` `7.2-confirm` `7.2-mismatch` `7.2-exporting` · `7.3` `7.3-pick` `7.3-password` `7.3-wrong` `7.3-done` `7.3-cancel` · `code` `code-wrong` `code-new` `code-weak` `code-confirm` `code-mismatch` · `faceid` · `about` |
 | `backup` | 7.2 over 7.1 |
 | `invite` · `invite:<state>` | the invite sheet over 4.1: `edit` `edited` `copied` `sent` · `link` `link-unknown` (an invite link for deniz / deniz_yilmaz arrives → 4.2 searched); `-U2OpenURL <url>` hands any URL to the link inbox (DEBUG) |
 
@@ -561,6 +561,39 @@ more than one feature shows live in `Features/Common` (`MyCodeSheet`,
   (`CommunityService.blockedPeopleChanged`); unblocking shows the hidden
   messages again, unread. The same goes for a 1:1 contact who is also a
   member.
+* **Notifications (PROTOCOL §4.8, §5.4; optional, off by default; proposed
+  in 7.1's language; texts: `docs/copy/notifications.md`)**: 7.1 › Gizlilik ›
+  **Bildirimler** (the row says Açık / Kapalı) opens a page with one switch.
+  Switching it on changes nothing yet: “Bildirimleri açmadan önce” rises
+  (`NotificationDisclosureSheet`) and says what becomes visible to whom —
+  the notification itself as the lock screen shows it (“Yeni mesaj var”,
+  never who, what or how many), then Apple and Google, the us2us server and
+  the contacts, what stays as it is and how to go back. Only its
+  “Bildirimleri aç” goes on (`NotificationsModel.turnOn`): the system's
+  permission, then Firebase (started here for the first time), then the
+  relay (`PUT /v1/accounts/me/push` with the Firebase installation ID), then
+  a `ProfileUpdate` to every contact. They are on only once the relay
+  stored the address; whatever fails leaves no registration behind and the
+  page says why (permission refused → “Ayarları aç”; no connection; a relay
+  that offers none; a build without a Firebase project). Switching off asks
+  first (“Bildirimler kapatılsın mı?”): the relay deletes the address — if
+  it cannot be reached they stay on — then the phone unregisters, deletes
+  its Firebase installation and clears the lock screen. The same page
+  explains why they start off (`NotificationReasonSheet`) and shows “who
+  sees what” again at any time. While on, the address is sent again after
+  every unlock and whenever Firebase replaces it; coming to the front
+  removes “Yeni mesaj var”; nothing is shown while the app is in front. For
+  the 30 s the connection stays open in the background, a message that
+  arrives is announced by the app itself, once, with the same words
+  (`LocalNewMessageNotifier`). The setting belongs to this phone: after a
+  restore or a transfer it is off and the page says that it did not move;
+  without the account (erase, wipe, replaced by a restore) the registration
+  is deleted, and a deletion Firebase could not confirm is tried again at
+  the next unlock (`AppPreferences.holdsNotificationRegistration`).
+  Everything that touches Firebase is one file
+  (`Services/Live/FirebaseNotificationGateway.swift`, behind
+  `NotificationGateway`); fixtures and tests use
+  `FixtureNotificationGateway`. 1.2 says “Bildirim yok. Sen açmadıkça.”
 * **Suspended account (PROTOCOL §4.3; proposed)**: the relay answers every
   authenticated request of a suspended account `403 account_suspended`
   and closes its WebSocket with `4403` (an upgrade gets `403`). Us2usKit
@@ -699,14 +732,45 @@ more than one feature shows live in `Features/Common` (`MyCodeSheet`,
   Apple issues to the `info` properties in project.yml. Because the key is
   `NO`, **France must be removed** in App Store Connect › Pricing and
   Availability (new apps are offered in every territory, France included).
+* **Notifications and Firebase.** Firebase Cloud Messaging is linked
+  (Swift package `firebase-ios-sdk`, products FirebaseMessaging and
+  FirebaseInstallations only: no Analytics, no Crashlytics, no App Check)
+  but does not start by itself: `FirebaseMessagingAutoInitEnabled` and
+  `FirebaseAppDelegateProxyEnabled` are `NO` (no swizzling; the app
+  delegate hands the APNs device token over itself), and
+  `FirebaseApp.configure` is called only when the user turns notifications
+  on, or at an unlock while they are on. Until then nothing is sent to
+  Google or Apple and no identifier is made. Once on, Firebase registers
+  this phone with Google (its installation ID, the app's Firebase ids, the
+  APNs device token; its requests also carry the SDK's version and the
+  days it was used) — what “Bildirimleri açmadan önce” says in plain
+  words. `FirebaseMessagingInstallationIdEnabled` is `YES`: the phone
+  registers by installation ID, the method Firebase recommends, and the
+  relay stores that ID as the notification address. The project's ids are
+  not in the repository: `Config/Firebase.xcconfig` holds empty
+  `U2_FIREBASE_APP_ID`, `U2_FIREBASE_SENDER_ID`, `U2_FIREBASE_API_KEY` and
+  `U2_FIREBASE_PROJECT_ID` and includes the git-ignored
+  `Config/Firebase.local.xcconfig`, where a build sets them (they reach
+  Info.plist as `U2Firebase…`). A build without them offers no
+  notifications and says so (“Bu sürümde bildirimler kullanılamıyor.”).
+  The entitlement `aps-environment` is `development` in the project; an
+  App Store export signs with `production`. The notification's text comes
+  from the bundle (`push.new_message` in `Localizable.xcstrings`), in the
+  phone's language for the app, and so does its sound
+  (`Resources/Sounds/new_message.caf`, written by
+  `ios/design/sounds/generate.py`; the relay's message and the app's own
+  notice of the grace period both name it).
 * `PrivacyInfo.xcprivacy`: no tracking, no tracking domains. Collected data:
   **User ID** (the random relay account id: envelope recipient, media
   uploader, directory lookups — PROTOCOL.md §9), linked, App Functionality
-  only. Message content, media, contacts, profiles, presence and location are
+  only; and, only with notifications turned on, **Device ID** (the
+  notification address the relay stores with the account), linked, App
+  Functionality only. Message content, media, contacts, profiles, presence and location are
   end-to-end encrypted and unreadable to the relay. Required-reason APIs, from
   the symbols of the Release binary: UserDefaults `CA92.1` (theme / language),
   file timestamps `C617.1` (own files) and `3B52.1` (the backup file the user
-  picks). SQLCipher.framework and SwiftProtobuf ship their own manifests.
+  picks). SQLCipher.framework, SwiftProtobuf and the Firebase libraries ship
+  their own manifests.
 * Public API only (App Review): the translucent header and menus are a plain
   `UIVisualEffectView` / `UIBlurEffect` material under the design's tint; the
   header's tint colour is corrected for the material's lift so it matches the
@@ -719,7 +783,8 @@ more than one feature shows live in `Features/Common` (`MyCodeSheet`,
 * `.u2u` backups are a declared document type (`com.syconx.us2us.backup`).
 * Licences shipped in the bundle: SIL OFL for Doto, Martian Mono, Inter; MIT for
   Phosphor; libsignal's licence and acknowledgements (copied from `ios/Vendor` by
-  a build phase).
+  a build phase); pqkit's; and the licences of the Firebase libraries
+  (Apache-2.0, with MIT and zlib parts: `LICENSE.firebase.txt`).
 
 ## Releasing (TestFlight / App Store)
 
@@ -752,8 +817,13 @@ Organizer or Transporter.
 
 Before the first upload, in App Store Connect: create the app record (iOS,
 `com.syconx.us2us`, primary language Turkish), fill **App Privacy** exactly as
-`PrivacyInfo.xcprivacy` says (Identifiers › User ID, App Functionality, linked,
-no tracking; nothing else collected), set the **Privacy Policy URL**
+`PrivacyInfo.xcprivacy` says (Identifiers › User ID and Identifiers › Device
+ID, both App Functionality, linked, no tracking; nothing else collected —
+the Device ID is the notification address, collected only from users who
+turn notifications on), give the App ID the **Push Notifications**
+capability, put the Firebase project's ids into
+`Config/Firebase.local.xcconfig` (without them the build ships without
+notifications), set the **Privacy Policy URL**
 (`https://us2us.app/en/privacy`; the app links it in 7.1 › Hakkında), remove
 France from **Pricing and Availability** (`ITSAppUsesNonExemptEncryption` is
 `NO`: standard algorithms only, no France; distributing there needs the
@@ -902,6 +972,12 @@ onaylayınca telefonu siler; onaylamazsa telefonda hiçbir şey silinmez, “Tek
 dene” ve “Yalnızca bu telefondan sil” çıkar. “Kodu unuttum” yolu yalnızca
 telefonu siler. Gizlilik politikası ve destek sayfası Ayarlar › Hakkında'dan
 açılır. Metinler Türkçe kaynak +
+Bildirimler isteğe bağlıdır ve kapalı gelir: Ayarlar › Gizlilik ›
+Bildirimler'deki anahtar önce “Bildirimleri açmadan önce” sayfasını açar
+(bildirimde yalnızca “Yeni mesaj var” yazar; Apple ve Google, us2us sunucusu
+ve kişilerin neyi görür), ancak oradaki “Bildirimleri aç” ile açılır.
+Firebase o ana kadar hiç başlamaz; proje kimlikleri depoda değildir
+(`Config/Firebase.local.xcconfig`), onlarsız derleme bildirim sunmaz.
 İngilizce; her özelliğin kendi String Catalog tablosu var. Derleme:
 `ios/scripts/fetch-libsignal.sh`, sonra `us2us.xcodeproj` (şema **us2us**).
 Kilit ekranındaki demo kod: `246813`; yedek parolası: `kuzey7deniz42k`.
@@ -913,7 +989,9 @@ alır ve App Store Connect için `.ipa` üretir (yüklemez). Önce Xcode › Set
 Connect'te Fiyat ve Bulunabilirlik'ten Fransa çıkarılmalı
 (`ITSAppUsesNonExemptEncryption = NO`: yalnızca standart algoritmalar, Fransa
 yok; Fransa için Fransız beyanı ve `YES` gerekir); App Privacy,
-`PrivacyInfo.xcprivacy` ile aynı olmalı (yalnızca User ID, uygulama işlevi);
+`PrivacyInfo.xcprivacy` ile aynı olmalı (User ID ve, yalnızca bildirimi
+açanlar için, Device ID; ikisi de uygulama işlevi); App ID'de Push
+Notifications yeteneği açık olmalı;
 Gizlilik Politikası URL'si `https://us2us.app/tr/gizlilik` (İngilizce:
 `/en/privacy`). App Review notlarına hesap silmenin yeri yazılır (yukarıdaki
 İngilizce metin): Ayarlar › Hesap › “Her şeyi sil” › “Hesabı ve her şeyi

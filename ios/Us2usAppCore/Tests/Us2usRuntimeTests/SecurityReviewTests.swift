@@ -86,11 +86,14 @@ struct ReviewBackend: MessagingBackend {
     func openStream() async throws -> any RelayStream { try await inner.openStream() }
     func send(
         _ content: BRPContent, to recipient: AccountId, requestState: ConversationRequestState, theirAccessKey: Data?,
-        ephemeral: Bool
+        ephemeral: Bool, notify: Bool
     ) async throws -> SendOutcome {
         try await inner.send(
-            content, to: recipient, requestState: requestState, theirAccessKey: theirAccessKey, ephemeral: ephemeral)
+            content, to: recipient, requestState: requestState, theirAccessKey: theirAccessKey, ephemeral: ephemeral,
+            notify: notify)
     }
+    func setNotificationAddress(_ token: String) async throws { try await inner.setNotificationAddress(token) }
+    func removeNotificationAddress() async throws { try await inner.removeNotificationAddress() }
     func sendPresence(_ presence: BRPContent, to contacts: [(account: AccountId, accessKey: Data)]) async throws
         -> [AccountId]
     {

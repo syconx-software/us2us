@@ -9,7 +9,15 @@
 /// is additionally an item under the conversation key CK (§5.3), so
 /// crypto-shredding a conversation leaves only unreadable ciphertext.
 enum Schema {
-    static let migrations: [Migration] = [v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13]
+    static let migrations: [Migration] = [v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14]
+
+    /// Notifications (PROTOCOL.md §4.8): what a contact last said in
+    /// `ProfileUpdate.notify`, kept with the rest of its profile. Off for
+    /// every contact until one says otherwise. The same step as Android's
+    /// schema v14.
+    static let v14 = Migration(version: 14, statements: [
+        "ALTER TABLE contacts ADD COLUMN notify INTEGER NOT NULL DEFAULT 0",
+    ])
 
     /// Contacts' envelope keys (PROTOCOL.md §6.5): the X-Wing public key of
     /// each contact whose signed record verified, with the identity key it was

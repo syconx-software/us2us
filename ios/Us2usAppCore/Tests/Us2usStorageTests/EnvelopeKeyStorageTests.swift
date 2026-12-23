@@ -44,7 +44,7 @@ struct EnvelopeKeyStorageTests {
         }
         let storage = try environment.open()
         let version = try storage.database.locked { try $0.scalar("PRAGMA user_version") }
-        #expect(version == .integer(13))
+        #expect(version == .integer(Int64(Schema.latestVersion)))
         let columns = try storage.database.locked { connection in
             try connection.query("PRAGMA table_info(envelope_keys)").compactMap { $0.text("name") }
         }
@@ -64,7 +64,8 @@ struct EnvelopeKeyStorageTests {
         let dbKey = LocalKeyDerivation.databaseKey(dek: environment.dek)
         let contact = AccountId(uuid: UUID())
         do {
-            let database = try EncryptedDatabase(url: url, key: dbKey, migrations: Schema.migrations)
+            // What v13 left behind when its table went in but the version did not.
+            let database = try EncryptedDatabase(url: url, key: dbKey, migrations: Array(Schema.migrations.prefix(13)))
             try database.locked {
                 try $0.run(
                     "INSERT INTO envelope_keys (account, identity_key, public_key, created_at) VALUES (?, ?, ?, ?)",
@@ -75,7 +76,7 @@ struct EnvelopeKeyStorageTests {
         }
         let database = try EncryptedDatabase(url: url, key: dbKey, migrations: Schema.migrations)
         defer { database.close() }
-        #expect(try database.locked { try $0.scalar("PRAGMA user_version") } == .integer(13))
+        #expect(try database.locked { try $0.scalar("PRAGMA user_version") } == .integer(Int64(Schema.latestVersion)))
         #expect(try database.locked { try $0.scalar("SELECT created_at FROM envelope_keys") } == .integer(7))
     }
 
@@ -116,7 +117,7 @@ struct EnvelopeKeyStorageTests {
         }
         let storage = try environment.open()
         defer { storage.close() }
-        #expect(try storage.database.locked { try $0.scalar("PRAGMA user_version") } == .integer(13))
+        #expect(try storage.database.locked { try $0.scalar("PRAGMA user_version") } == .integer(Int64(Schema.latestVersion)))
         #expect(try storage.read { try $0.contacts.get(contact) } != nil)
         #expect(try pinnedRows(storage) == 0)
     }

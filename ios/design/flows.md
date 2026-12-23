@@ -145,7 +145,7 @@ The lock UI is presented **above** the navigation stack (full-screen cover, not 
 ## 4 · Sub-flows
 
 ### 4.1 Account creation (first launch)
-1. 1.1 → 1.2 → 1.3 (paged). No notification permission is ever requested.
+1. 1.1 → 1.2 → 1.3 (paged). No notification permission is requested here (only in 7.1 › Gizlilik › Bildirimler, when the user turns notifications on).
 2. 2.1 username: local validation by PROTOCOL.md §3.1 — the normalized name (`White_Space` trimmed, one leading “@” dropped, NFKC, locale-independent lower case) must match `^[a-z][a-z0-9_]{2,23}$` (3–24, a letter first, `a-z 0-9 _`, no dot); nothing typed is filtered, cut or converted, every broken rule is shown — + availability check (debounced ~400 ms). “Devam” enabled only when available. The live service cannot ask the relay before the account exists (§4.4): a name that meets the rules shows “Kurallara uygun” and continues; a taken name shows at step 5.
 3. 2.2 secret code: 6 digits → reject weak codes (all-equal, straight runs, simple repeats) → confirm → mismatch returns to set.
 4. 2.3: Face ID toggle (default ON if available; enabling may show the system prompt), checkbox required.

@@ -9,6 +9,7 @@ The app must look **exactly** like the us2us iOS design (Nocturne design system)
 | `tokens.json` | design tokens for the Swift design system (mirror names 1:1): colours dark+light, semantic aliases, type styles (91), spacing, radii, sizes, shadows, blur, motion, 3D scene |
 | `tokens.md` | the same tokens explained (font rules, line-height conversion, dotted patterns, CSS→SwiftUI shadow/blur mapping) |
 | `icons.md`, `icons/` | the 57 Phosphor 2.1.1 glyphs used (SVGs included, MIT) + the custom Face ID glyph |
+| `sounds/generate.py` | the sound of the "New message" notification, made from sines alone (no sample); writes the iOS `.caf` and the Android `.wav` |
 | `reference/*.png` | pixel references, 1206×2622 (402×874 pt @3x = iPhone 17 Pro): default dark, `light/`, `urgent/` (Ghost last hour), `overview*.png` (the whole design file @1x) |
 | `layout/*.json` | per-screen element trees measured in Chrome (frames, declared token styles, computed dark+light colours, typography, layout, shadows, blur, animations); `layout/urgent/` for the urgent variants |
 

@@ -24,7 +24,7 @@ public struct ContactRepository {
 
     private static let columns = """
         account, request_state, state_before_block, username, username_status, display_name,
-        presence_sharing, avatar, profile_updated_at, their_access_key, our_access_key_sent,
+        presence_sharing, notify, avatar, profile_updated_at, their_access_key, our_access_key_sent,
         profile_sent_at, pending_forget, created_at
         """
 
@@ -289,12 +289,12 @@ public struct ContactRepository {
         try update(
             account,
             """
-            username = ?, username_status = ?, display_name = ?, presence_sharing = ?, avatar = ?,
+            username = ?, username_status = ?, display_name = ?, presence_sharing = ?, notify = ?, avatar = ?,
             profile_updated_at = ?
             """,
             [
                 profile.username?.value, profile.usernameStatus.rawValue, profile.displayName,
-                profile.presenceSharing, avatar, profile.updatedAt,
+                profile.presenceSharing, profile.notify, avatar, profile.updatedAt,
             ])
     }
 
@@ -397,7 +397,7 @@ public struct ContactRepository {
             account,
             """
             username = NULL, username_status = 'unchecked', display_name = NULL, presence_sharing = 0,
-            avatar = NULL, profile_updated_at = 0, their_access_key = NULL, our_access_key_sent = NULL,
+            notify = 0, avatar = NULL, profile_updated_at = 0, their_access_key = NULL, our_access_key_sent = NULL,
             profile_sent_at = NULL, state_before_block = NULL
             """, [])
         try tx.connection.run("DELETE FROM outbox WHERE recipient = ?", [account.bytes])
@@ -445,6 +445,7 @@ public struct ContactRepository {
                 ?? .unchecked,
             displayName: row.text("display_name"),
             presenceSharing: row.bool("presence_sharing"),
+            notify: row.bool("notify"),
             avatar: avatar,
             updatedAt: row.uint64("profile_updated_at") ?? 0)
         let identity = try tx.storage.protocolStore?.identityTrust(for: account) ?? .unknown

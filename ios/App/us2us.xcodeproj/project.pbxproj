@@ -7,9 +7,11 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		016910FCE2D2D792C021A03E /* FirebaseMessaging in Frameworks */ = {isa = PBXBuildFile; productRef = 15637EF42CE20B89E9F504DE /* FirebaseMessaging */; };
 		59E6BF8E2BF0E5B1BB593B80 /* Us2usRuntime in Frameworks */ = {isa = PBXBuildFile; productRef = 6FBD0E3C40D5B16F590F814D /* Us2usRuntime */; };
 		68CC253A21DAD58645C87C34 /* Us2usKit in Frameworks */ = {isa = PBXBuildFile; productRef = F8FF299D697D95A91D904014 /* Us2usKit */; };
 		C9DBC7C6D0C716776AF1C607 /* Us2usStorage in Frameworks */ = {isa = PBXBuildFile; productRef = 2F13D9DC0516531C06F6520F /* Us2usStorage */; };
+		EC313831D3A0EDC1D46BCDEE /* FirebaseInstallations in Frameworks */ = {isa = PBXBuildFile; productRef = DC078BCA4A29025F04810C27 /* FirebaseInstallations */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -38,8 +40,9 @@
 
 /* Begin PBXFileReference section */
 		15DC8004FB89BE92CE63C746 /* us2usPerformanceTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = us2usPerformanceTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
-		60E43F4787CEFDDB61B2FC01 /* us2us.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = us2us.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		60E43F4787CEFDDB61B2FC01 /* us2us.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = us2us.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		692C965AFC5448E222B18A88 /* Us2usAppCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Us2usAppCore; path = ../Us2usAppCore; sourceTree = SOURCE_ROOT; };
+		762B226EACC9572C4EFDDB74 /* Firebase.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Firebase.xcconfig; sourceTree = "<group>"; };
 		867323CB96EC1FE2013378A2 /* Us2usKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Us2usKit; path = ../Us2usKit; sourceTree = SOURCE_ROOT; };
 		AA0F92CFD2943199D26F0F77 /* us2usUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = us2usUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		B6E963A35A78B90AF77E4D63 /* us2usTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = us2usTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -48,21 +51,37 @@
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		24811F321BDBEF8F37DE016F /* UITests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
+			name = UITests;
 			path = UITests;
 			sourceTree = "<group>";
 		};
 		520BF0EBC1DD425C0336B2D1 /* Sources */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
 			path = Sources;
 			sourceTree = "<group>";
 		};
 		555B9C82AC2BF77949A042EB /* PerformanceTests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
+			name = PerformanceTests;
 			path = PerformanceTests;
 			sourceTree = "<group>";
 		};
 		9352135D1CBF3B8436C201EE /* Resources */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			explicitFileTypes = {
+			};
 			explicitFolders = (
 				Fonts,
 				Licenses,
@@ -72,6 +91,11 @@
 		};
 		D587F07DF48C2B60F80EB422 /* UnitTests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
+			name = UnitTests;
 			path = UnitTests;
 			sourceTree = "<group>";
 		};
@@ -85,6 +109,8 @@
 				68CC253A21DAD58645C87C34 /* Us2usKit in Frameworks */,
 				59E6BF8E2BF0E5B1BB593B80 /* Us2usRuntime in Frameworks */,
 				C9DBC7C6D0C716776AF1C607 /* Us2usStorage in Frameworks */,
+				016910FCE2D2D792C021A03E /* FirebaseMessaging in Frameworks */,
+				EC313831D3A0EDC1D46BCDEE /* FirebaseInstallations in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -94,12 +120,21 @@
 		7007DE0F320AA5876D2735C8 = {
 			isa = PBXGroup;
 			children = (
+				85DA15DD4C18D9DAB1775698 /* Config */,
 				E35FF2761F69CA19196F3D6D /* Packages */,
 				9352135D1CBF3B8436C201EE /* Resources */,
 				520BF0EBC1DD425C0336B2D1 /* Sources */,
 				B85D298E37D492B696C247DB /* Tests */,
 				BFDBE1C0892DC15EE44BE53E /* Products */,
 			);
+			sourceTree = "<group>";
+		};
+		85DA15DD4C18D9DAB1775698 /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				762B226EACC9572C4EFDDB74 /* Firebase.xcconfig */,
+			);
+			path = Config;
 			sourceTree = "<group>";
 		};
 		B85D298E37D492B696C247DB /* Tests */ = {
@@ -149,14 +184,16 @@
 			dependencies = (
 			);
 			fileSystemSynchronizedGroups = (
-				520BF0EBC1DD425C0336B2D1 /* Sources */,
 				9352135D1CBF3B8436C201EE /* Resources */,
+				520BF0EBC1DD425C0336B2D1 /* Sources */,
 			);
 			name = us2us;
 			packageProductDependencies = (
 				F8FF299D697D95A91D904014 /* Us2usKit */,
 				6FBD0E3C40D5B16F590F814D /* Us2usRuntime */,
 				2F13D9DC0516531C06F6520F /* Us2usStorage */,
+				15637EF42CE20B89E9F504DE /* FirebaseMessaging */,
+				DC078BCA4A29025F04810C27 /* FirebaseInstallations */,
 			);
 			productName = us2us;
 			productReference = 60E43F4787CEFDDB61B2FC01 /* us2us.app */;
@@ -267,6 +304,7 @@
 			mainGroup = 7007DE0F320AA5876D2735C8;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
+				3E263F93954D007DE9A5AB14 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
 				C6973756E264F074AC5F5833 /* XCLocalSwiftPackageReference "../Us2usAppCore" */,
 				426037C1D35EE4A8A600E0DA /* XCLocalSwiftPackageReference "../Us2usKit" */,
 			);
@@ -521,23 +559,20 @@
 		};
 		9B89E613E27C54F59C1175AC /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 762B226EACC9572C4EFDDB74 /* Firebase.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Config/us2us.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 22;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Config/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = us2us;
-				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.social-networking";
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.2.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.syconx.us2us;
 				PRODUCT_NAME = us2us;
 				SDKROOT = iphoneos;
@@ -674,23 +709,20 @@
 		};
 		FF70E772866587FB59B30102 /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 762B226EACC9572C4EFDDB74 /* Firebase.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Config/us2us.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 22;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Config/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = us2us;
-				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.social-networking";
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.2.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.syconx.us2us;
 				PRODUCT_NAME = us2us;
 				SDKROOT = iphoneos;
@@ -763,7 +795,23 @@
 		};
 /* End XCLocalSwiftPackageReference section */
 
+/* Begin XCRemoteSwiftPackageReference section */
+		3E263F93954D007DE9A5AB14 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/firebase/firebase-ios-sdk.git";
+			requirement = {
+				kind = exactVersion;
+				version = 13.2.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
 /* Begin XCSwiftPackageProductDependency section */
+		15637EF42CE20B89E9F504DE /* FirebaseMessaging */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 3E263F93954D007DE9A5AB14 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseMessaging;
+		};
 		2F13D9DC0516531C06F6520F /* Us2usStorage */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = Us2usStorage;
@@ -771,6 +819,11 @@
 		6FBD0E3C40D5B16F590F814D /* Us2usRuntime */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = Us2usRuntime;
+		};
+		DC078BCA4A29025F04810C27 /* FirebaseInstallations */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 3E263F93954D007DE9A5AB14 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseInstallations;
 		};
 		F8FF299D697D95A91D904014 /* Us2usKit */ = {
 			isa = XCSwiftPackageProductDependency;

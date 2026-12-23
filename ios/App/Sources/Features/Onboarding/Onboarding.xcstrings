@@ -692,13 +692,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Notifications pass through Apple's servers and leave a trace of who wrote when. In us2us, messages only arrive while the app is open; you can always see exactly where they are:"
+            "value": "Notifications pass through Apple's and Google's servers and leave a trace, so they start off; you can turn them on in Settings. You always see where your messages are:"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bildirimler Apple'ın sunucularından geçer ve kimin ne zaman yazdığına dair iz bırakır. us2us'ta mesajlar yalnızca uygulama açıkken gelir; durumlarını her an açıkça görürsün:"
+            "value": "Bildirimler Apple ve Google'ın sunucularından geçer ve iz bırakır; bu yüzden kapalı gelir, istersen Ayarlar'dan açarsın. Mesajlarının durumunu her an açıkça görürsün:"
           }
         }
       }
@@ -746,13 +746,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No notifications. On purpose."
+            "value": "Off until you say so."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bildirim yok. Bilerek."
+            "value": "Bildirim yok. Sen açmadıkça."
           }
         }
       }

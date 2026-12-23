@@ -198,9 +198,10 @@ enum TermsLaunchState: String, Sendable {
 }
 
 /// Device-level preferences that must be readable before unlocking (the lock
-/// screen is themed and localized too): theme, language, screen-awake opt-in
-/// and the Terms of Use version accepted on this phone. Not sensitive, so
-/// they live in UserDefaults; everything else is in the vault.
+/// screen is themed and localized too): theme, language, screen-awake opt-in,
+/// the Terms of Use version accepted on this phone and whether this phone
+/// registered for notifications. Not sensitive, so they live in
+/// UserDefaults; everything else is in the vault.
 @Observable
 @MainActor
 final class AppPreferences {
@@ -209,6 +210,8 @@ final class AppPreferences {
     private static let languageKey = "u2.language"
     private static let keepScreenOnKey = "u2.keepScreenOn"
     private static let acceptedTermsKey = "u2.acceptedTerms"
+    private static let notificationRegistrationKey = "u2.notifications.registered"
+    private static let notificationsStayedBehindKey = "u2.notifications.stayedBehind"
 
     var keepScreenOn: Bool {
         didSet { defaults.set(keepScreenOn, forKey: Self.keepScreenOnKey) }
@@ -229,12 +232,30 @@ final class AppPreferences {
         didSet { defaults.set(acceptedTermsVersion, forKey: Self.acceptedTermsKey) }
     }
 
+    /// This phone registered with Firebase for notifications (the user
+    /// turned them on here; PROTOCOL §4.8). Kept outside the vault so that
+    /// the registration is deleted even when the vault that held the
+    /// setting is gone (a wipe, an erase, a restore over it). It says only
+    /// that notifications were turned on on this phone.
+    var holdsNotificationRegistration: Bool {
+        didSet { defaults.set(holdsNotificationRegistration, forKey: Self.notificationRegistrationKey) }
+    }
+
+    /// The account came to this phone by a restore or a transfer and
+    /// notifications have not been turned on here: 7.1 › Bildirimler says
+    /// that the setting does not move with the account.
+    var notificationsStayedBehind: Bool {
+        didSet { defaults.set(notificationsStayedBehind, forKey: Self.notificationsStayedBehindKey) }
+    }
+
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         keepScreenOn = defaults.bool(forKey: Self.keepScreenOnKey)
         theme = defaults.string(forKey: Self.themeKey).flatMap(ThemePreference.init(rawValue:)) ?? .system
         language = defaults.string(forKey: Self.languageKey).flatMap(AppLanguage.init(rawValue:)) ?? .system
         acceptedTermsVersion = defaults.string(forKey: Self.acceptedTermsKey)
+        holdsNotificationRegistration = defaults.bool(forKey: Self.notificationRegistrationKey)
+        notificationsStayedBehind = defaults.bool(forKey: Self.notificationsStayedBehindKey)
     }
 
     func reset() {
@@ -243,6 +264,8 @@ final class AppPreferences {
         defaults.removeObject(forKey: Self.keepScreenOnKey)
         defaults.removeObject(forKey: SaveNoticePreference.key)
         defaults.removeObject(forKey: Self.acceptedTermsKey)
+        defaults.removeObject(forKey: Self.notificationsStayedBehindKey)
+        notificationsStayedBehind = false
         theme = .system
         language = .system
         keepScreenOn = false

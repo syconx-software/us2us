@@ -63,10 +63,16 @@ public protocol MessagingBackend: Sendable {
     func currentAccessKey() async -> Data
 
     func openStream() async throws -> any RelayStream
+    /// - Parameter notify: the recipient asked to be notified of this
+    ///   message (§4.8); only ever true for a stored send to an accepted contact.
     func send(
         _ content: BRPContent, to recipient: AccountId, requestState: ConversationRequestState, theirAccessKey: Data?,
-        ephemeral: Bool
+        ephemeral: Bool, notify: Bool
     ) async throws -> SendOutcome
+    /// `PUT /v1/accounts/me/push` (§4.8): this phone's notification address.
+    func setNotificationAddress(_ token: String) async throws
+    /// `DELETE /v1/accounts/me/push` (§4.8).
+    func removeNotificationAddress() async throws
     /// One `POST /v1/messages/ephemeral` fan-out (§8.6); returns who was addressed.
     func sendPresence(_ presence: BRPContent, to contacts: [(account: AccountId, accessKey: Data)]) async throws
         -> [AccountId]
@@ -256,11 +262,20 @@ public struct MessengerBackend: MessagingBackend {
 
     public func send(
         _ content: BRPContent, to recipient: AccountId, requestState: ConversationRequestState, theirAccessKey: Data?,
-        ephemeral: Bool
+        ephemeral: Bool, notify: Bool
     ) async throws -> SendOutcome {
         let response = try await messenger.send(
-            content, to: recipient, requestState: requestState, theirAccessKey: theirAccessKey, ephemeral: ephemeral)
+            content, to: recipient, requestState: requestState, theirAccessKey: theirAccessKey, ephemeral: ephemeral,
+            notify: notify)
         return SendOutcome(serverTimestamp: response.serverTimestamp)
+    }
+
+    public func setNotificationAddress(_ token: String) async throws {
+        try await messenger.relay.setNotificationAddress(token)
+    }
+
+    public func removeNotificationAddress() async throws {
+        try await messenger.relay.removeNotificationAddress()
     }
 
     public func sendPresence(_ presence: BRPContent, to contacts: [(account: AccountId, accessKey: Data)]) async throws

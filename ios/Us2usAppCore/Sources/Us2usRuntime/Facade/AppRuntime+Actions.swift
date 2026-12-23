@@ -466,6 +466,29 @@ extension AppRuntime {
         presence = status
     }
 
+    // MARK: Notifications (§4.8)
+
+    /// Stores this phone's notification address (its Firebase registration
+    /// token) on the relay; turns notifications on if they were off and tells
+    /// the accepted contacts. Call it after the user agreed to the disclosure
+    /// and the system's permission, and again whenever Firebase issues a new
+    /// token: the same token is not sent twice. On a failure nothing changed.
+    public func registerNotificationAddress(_ token: String) async throws {
+        guard lockState == .unlocked, let session else { throw RuntimeError.locked }
+        try await session.engine.registerNotificationAddress(token)
+        let current = await session.engine.currentSettings()
+        if isCurrent(session) { settings = current }
+    }
+
+    /// Turns notifications off: the relay forgets the address, then the
+    /// contacts are told. On a failure they stay on.
+    public func turnNotificationsOff() async throws {
+        guard lockState == .unlocked, let session else { throw RuntimeError.locked }
+        try await session.engine.turnNotificationsOff()
+        let current = await session.engine.currentSettings()
+        if isCurrent(session) { settings = current }
+    }
+
     /// Changes the username (§3.3); contacts get a new profile.
     public func changeUsername(_ raw: String) async throws {
         let username: NormalizedUsername

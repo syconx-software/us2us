@@ -446,6 +446,20 @@ protocol MessengerService: AnyObject, Observable {
     /// “Şimdi kontrol et”: asks the server now (§5.5 step 3.4).
     func checkRestoreAccess() async -> RestoreAccessCheck
 
+    /// Notifications are on (PROTOCOL §4.8): the relay holds this phone's
+    /// notification address and the contacts' apps were told. Off on every
+    /// new phone; the setting never moves with the account.
+    var notificationsEnabled: Bool { get }
+
+    /// Stores this phone's notification address on the relay and, when
+    /// notifications were off, tells the accepted contacts: on only once
+    /// the relay has it. Also sends a replaced address while on.
+    func registerNotificationAddress(_ address: String) async throws(NotificationFailure)
+
+    /// Deletes the address on the relay and tells the accepted contacts.
+    /// Needs a connection: on a failure notifications stay on.
+    func turnNotificationsOff() async throws(NotificationFailure)
+
     /// “+” › Fotoğraf ve video: the photos and videos of one pick (at most
     /// `PickedMediaPlan.selectionLimit`), each sent as a message of its own
     /// in the order it was selected, the composer's text as the first
@@ -469,6 +483,9 @@ extension MessengerService {
     var backupsIncludeHistory: Bool { true }
     func scenePhaseChanged(_ phase: MessengerScenePhase) {}
     var restoreAccessPending: Bool { false }
+    var notificationsEnabled: Bool { false }
+    func registerNotificationAddress(_ address: String) async throws(NotificationFailure) { throw .unavailable }
+    func turnNotificationsOff() async throws(NotificationFailure) {}
     /// Never a false all-clear: a service that cannot ask says it got no answer.
     func checkRestoreAccess() async -> RestoreAccessCheck { .unanswered }
     var biometricUnlockNeedsCode: Bool { false }

@@ -2,6 +2,15 @@ import Foundation
 import Us2usKit
 import Us2usStorage
 
+/// Shows the fixed "New message" notification from the phone itself
+/// (PROTOCOL.md §5.4): for a message that arrives while the app still
+/// receives in the background grace period, where the relay, with the
+/// connection open, sends none. Called at most once per background period,
+/// and only while notifications are on (§4.8).
+public protocol AwayMessageNotifying: Sendable {
+    func messageArrivedWhileAway()
+}
+
 /// Everything ``AppRuntime`` depends on that is not tied to the main actor.
 public struct RuntimeEnvironment: Sendable {
     public var directories: AppDirectories
@@ -21,13 +30,17 @@ public struct RuntimeEnvironment: Sendable {
     /// ``RelayBackendFactory`` with the same one); the runtime raises it too
     /// when the WebSocket is refused, and stops connecting once it is.
     public var updates: UpdateRequirement
+    /// The local notification of the background grace period (§5.4); `nil`
+    /// shows none.
+    public var awayNotifier: (any AwayMessageNotifying)?
 
     public init(
         directories: AppDirectories, secureItems: any SecureItemStore, biometrics: any BiometricKeyProtecting,
         backends: any BackendFactory, clock: any RuntimeClock = SystemClock(),
         vault: VaultController.Configuration = VaultController.Configuration(),
         engine: MessagingEngine.Configuration = MessagingEngine.Configuration(), reconnectBackoff: Backoff = Backoff(),
-        gracePeriod: TimeInterval = 30, watchesNetworkPath: Bool = true, updates: UpdateRequirement = UpdateRequirement()
+        gracePeriod: TimeInterval = 30, watchesNetworkPath: Bool = true, updates: UpdateRequirement = UpdateRequirement(),
+        awayNotifier: (any AwayMessageNotifying)? = nil
     ) {
         self.directories = directories
         self.secureItems = secureItems
@@ -40,6 +53,7 @@ public struct RuntimeEnvironment: Sendable {
         self.gracePeriod = gracePeriod
         self.watchesNetworkPath = watchesNetworkPath
         self.updates = updates
+        self.awayNotifier = awayNotifier
     }
 
     /// The app's environment: files under Application Support (complete

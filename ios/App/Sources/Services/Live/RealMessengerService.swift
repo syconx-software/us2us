@@ -136,7 +136,9 @@ final class RealMessengerService: MessengerService {
     /// local relay with `-U2RelayURL`), Application Support with complete
     /// protection, the Keychain and the Secure Enclave.
     static func makeDefault(relayURL: URL) throws -> RealMessengerService {
-        RealMessengerService(runtime: AppRuntime(environment: try .production(relayURL: relayURL)))
+        var environment = try RuntimeEnvironment.production(relayURL: relayURL)
+        environment.awayNotifier = LocalNewMessageNotifier()
+        return RealMessengerService(runtime: AppRuntime(environment: environment))
     }
 
     private var now: Date { Date() }

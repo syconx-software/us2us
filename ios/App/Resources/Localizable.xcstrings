@@ -1975,6 +1975,24 @@
         }
       }
     },
+    "push.new_message" : {
+      "comment" : "The whole text of a notification (docs/copy/notifications.md §4): the relay's message names this key (apns loc-key, PROTOCOL §4.8) and the app posts the same text itself during the background grace period. Never a sender, a preview or a count.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New message"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yeni mesaj var"
+          }
+        }
+      }
+    },
     "preview.button.forgot" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2083,13 +2101,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No notifications. On purpose."
+            "value" : "Off until you say so."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bildirim yok. Bilerek."
+            "value" : "Bildirim yok. Sen açmadıkça."
           }
         }
       }

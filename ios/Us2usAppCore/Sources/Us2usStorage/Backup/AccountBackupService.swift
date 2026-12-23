@@ -12,9 +12,11 @@ import Us2usKit
 /// Which contacts are exported: accepted and blocked ones. Pending message
 /// requests are not relationships yet (§6.4) and are left out; on restore
 /// every non-blocked contact comes back as accepted, with the access key it
-/// gave us, its profile claim (unchecked), its `presence_sharing` and the
-/// profile picture it last sent (§8.9; contacts do not send it again after a
-/// restore until something changes). The own picture and "Show in search"
+/// gave us, its profile claim (unchecked), its `presence_sharing`, whether it
+/// asked for notifications (§4.8) and the profile picture it last sent (§8.9;
+/// contacts do not send any of it again after a restore until something
+/// changes). The user's own notification setting is never in a backup: it
+/// belongs to the phone. The own picture and "Show in search"
 /// travel in the account part (`Messenger.makeBackup`).
 public enum AccountBackupService {
     public enum Failure: Error, Equatable, Sendable {
@@ -34,6 +36,7 @@ public enum AccountBackupService {
             entry.blocked = contact.isBlocked
             entry.theirAccessKey = contact.theirAccessKey ?? Data()
             entry.presenceSharing = contact.profile.presenceSharing
+            entry.notify = contact.profile.notify
             if let avatar = contact.profile.avatar.profileAvatar { entry.avatar = avatar }
             return entry
         }
@@ -137,7 +140,7 @@ public enum AccountBackupService {
                 ContactProfile(
                     username: username, usernameStatus: .unchecked,
                     displayName: entry.displayName.isEmpty ? nil : entry.displayName,
-                    presenceSharing: entry.presenceSharing,
+                    presenceSharing: entry.presenceSharing, notify: entry.notify,
                     avatar: ProfilePicture(entry.hasAvatar ? entry.avatar : nil)),
                 for: account)
             if entry.theirAccessKey.count == AccessKey.byteCount {

@@ -63,6 +63,13 @@ packages:
   # lifecycle, privacy guards) behind RealMessengerService.
   Us2usAppCore:
     path: ../Us2usAppCore
+  # Firebase Cloud Messaging, for the optional notifications only
+  # (PROTOCOL.md §4.8). Pinned exactly; Messaging and Installations are the
+  # only products linked (no Analytics), and nothing of it starts before the
+  # user turns notifications on (Sources/Services/Live/FirebaseNotificationGateway.swift).
+  Firebase:
+    url: https://github.com/firebase/firebase-ios-sdk.git
+    exactVersion: 13.2.0
 
 targets:
   us2us:
@@ -83,13 +90,28 @@ targets:
         product: Us2usRuntime
       - package: Us2usAppCore
         product: Us2usStorage
+      - package: Firebase
+        product: FirebaseMessaging
+      - package: Firebase
+        product: FirebaseInstallations
+    # The Firebase project of this build (U2_FIREBASE_*), injected at build
+    # time: Config/Firebase.xcconfig includes the git-ignored
+    # Config/Firebase.local.xcconfig when it exists. Without it the build
+    # offers no notifications.
+    configFiles:
+      Debug: Config/Firebase.xcconfig
+      Release: Config/Firebase.xcconfig
     # Universal links for invites (docs/INVITES.md): https://us2us.app/u/<username>
     # opens 4.2 with the name searched. The site serves the matching
     # /.well-known/apple-app-site-association (relay/server/lib/app-links.ts).
     # No custom URL scheme on purpose.
+    # aps-environment: the optional notifications (PROTOCOL.md §4.8). The app
+    # registers with Apple's push service only after the user turned them
+    # on; App Store signing turns "development" into "production".
     entitlements:
       path: Config/us2us.entitlements
       properties:
+        aps-environment: development
         com.apple.developer.associated-domains:
           - applinks:us2us.app
     info:
@@ -124,6 +146,18 @@ targets:
         # distribution in France: exempt from export compliance documentation
         # in Apple's terms, so NO; see README › Export compliance.
         ITSAppUsesNonExemptEncryption: false
+        # Notifications are off until the user turns them on (PROTOCOL.md
+        # §4.8): Firebase neither hooks the app delegate nor starts
+        # Messaging by itself, the phone registers by installation ID (no
+        # legacy registration token), and the Firebase project comes from
+        # the build settings.
+        FirebaseAppDelegateProxyEnabled: false
+        FirebaseMessagingAutoInitEnabled: false
+        FirebaseMessagingInstallationIdEnabled: true
+        U2FirebaseAppID: $(U2_FIREBASE_APP_ID)
+        U2FirebaseSenderID: $(U2_FIREBASE_SENDER_ID)
+        U2FirebaseAPIKey: $(U2_FIREBASE_API_KEY)
+        U2FirebaseProjectID: $(U2_FIREBASE_PROJECT_ID)
         # Usage descriptions — localized in Resources/InfoPlist.xcstrings.
         NSFaceIDUsageDescription: us2us'ı açmak için yüzünü kullanır.
         # Moving the account to a new phone next to this one (PROTOCOL.md §5.6).

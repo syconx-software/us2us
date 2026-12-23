@@ -50,6 +50,11 @@ struct UsernameHashBody: Codable, Sendable {
     let usernameHash: Data
 }
 
+/// Body of `PUT /v1/accounts/me/push` (§4.8): the Firebase installation ID this phone registered with.
+struct NotificationAddressBody: Codable, Sendable {
+    let address: String
+}
+
 /// What a relay that predates client-chosen tokens answers to a rotation
 /// (`200`, the deprecated form of §4.3).
 struct AuthTokenResponse: Codable, Sendable {

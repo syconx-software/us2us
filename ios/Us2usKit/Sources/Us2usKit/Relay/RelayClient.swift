@@ -278,6 +278,22 @@ public final class RelayClient: Sendable {
                 "PUT", "accounts/me/access-key", auth: true, body: try encode(AccessKeyHashBody(accessKeyHash: hash))))
     }
 
+    /// Stores this phone's notification address (the Firebase installation
+    /// ID it registered with) for the account, replacing any earlier one
+    /// (§4.8). Only ever called after the user turned notifications on.
+    /// - Throws: ``RelayError``; `404` from a relay that sends no notifications.
+    public func setNotificationAddress(_ address: String) async throws {
+        try await perform(
+            request(
+                "PUT", "accounts/me/push", auth: true, body: try encode(NotificationAddressBody(address: address))))
+    }
+
+    /// Makes the relay forget the account's notification address (§4.8).
+    /// Succeeds whether or not it held one.
+    public func removeNotificationAddress() async throws {
+        try await perform(request("DELETE", "accounts/me/push", auth: true))
+    }
+
     /// Irreversibly deletes the account, its keys, mailbox and uploaded media.
     public func deleteAccount() async throws {
         try await perform(request("DELETE", "accounts/me", auth: true))
@@ -319,14 +335,21 @@ public final class RelayClient: Sendable {
     // MARK: §4.6 Messages
 
     /// Sealed send. Deliberately unauthenticated: the relay must not learn the sender.
-    /// - Parameter ephemeral: deliver only if the recipient is connected, never
-    ///   store. The relay accepts ephemeral sends only with an access key.
+    /// - Parameters:
+    ///   - ephemeral: deliver only if the recipient is connected, never
+    ///     store. The relay accepts ephemeral sends only with an access key.
+    ///   - notify: the envelope carries a message its recipient asked to be
+    ///     notified of (§4.8). Sent only with an access key and never with
+    ///     `ephemeral`: a message request cannot make a phone ring.
     public func sendMessage(
-        _ envelope: Data, to recipient: AccountId, authorization: SendAuthorization, ephemeral: Bool = false
+        _ envelope: Data, to recipient: AccountId, authorization: SendAuthorization, ephemeral: Bool = false,
+        notify: Bool = false
     ) async throws -> SendMessageResponse {
+        var query: [URLQueryItem] = []
+        if ephemeral { query.append(URLQueryItem(name: "ephemeral", value: "1")) }
+        if notify, !ephemeral, case .accessKey = authorization { query.append(URLQueryItem(name: "notify", value: "1")) }
         var request = try request(
-            "PUT", "messages/\(recipient.string)",
-            query: ephemeral ? [URLQueryItem(name: "ephemeral", value: "1")] : [],
+            "PUT", "messages/\(recipient.string)", query: query,
             auth: false, body: envelope, contentType: "application/octet-stream")
         switch authorization {
         case .accessKey(let key):

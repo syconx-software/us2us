@@ -82,6 +82,62 @@ struct RelayClientTests {
         #expect(server.last.url.query == "ephemeral=1")
     }
 
+    @Test("a send is marked notify=1 only with an access key and never when ephemeral (§4.8)")
+    func notifyMark() async throws {
+        let server = Server { _ in Server.json(202, #"{"id":"AAAAAAAAAAAAAAAAAAAAAA","serverTimestamp":1760000000000}"#)
+        }
+        let recipient = AccountId(uuid: UUID())
+        let envelope = Data([1, 2, 3])
+
+        _ = try await server.client.sendMessage(envelope, to: recipient, authorization: .accessKey(.id(7)), notify: true)
+        #expect(server.last.url.query == "notify=1")
+        #expect(server.last.header("X-Auth-Token") == nil)
+
+        // A message request (proof-of-work) cannot make a phone ring.
+        _ = try await server.client.sendMessage(
+            envelope, to: recipient, authorization: .proofOfWork(PowSolution(token: "tok.en", nonce: 42)), notify: true)
+        #expect(server.last.url.query == nil)
+
+        _ = try await server.client.sendMessage(
+            envelope, to: recipient, authorization: .accessKey(.id(7)), ephemeral: true, notify: true)
+        #expect(server.last.url.query == "ephemeral=1")
+    }
+
+    @Test("the notification address is stored and removed with the account's token (§4.8)")
+    func notificationAddress() async throws {
+        let server = Server { _ in (204, [:], Data()) }
+        try await server.client.setNotificationAddress("dGVzdC1mSWQtMDEyMzQ1Ng")
+        var request = server.last
+        #expect(request.method == "PUT")
+        #expect(request.path == "/v1/accounts/me/push")
+        #expect(request.header("X-Auth-Token") != nil)
+        #expect(request.header("Content-Type") == "application/json")
+        let body = try #require(try JSONSerialization.jsonObject(with: request.body) as? [String: String])
+        #expect(body == ["address": "dGVzdC1mSWQtMDEyMzQ1Ng"])
+
+        try await server.client.removeNotificationAddress()
+        request = server.last
+        #expect(request.method == "DELETE")
+        #expect(request.path == "/v1/accounts/me/push")
+        #expect(request.header("X-Auth-Token") != nil)
+        #expect(request.body.isEmpty)
+    }
+
+    @Test("a relay that sends no notifications answers 404 to the address (§4.8)")
+    func notificationAddressUnavailable() async throws {
+        let server = Server { _ in Server.json(404, #"{"error":{"code":"not_found","message":"notifications"}}"#) }
+        do {
+            try await server.client.setNotificationAddress(String(repeating: "a", count: 64))
+            Issue.record("expected a relay error")
+        } catch let error as RelayError {
+            guard case .server(let status, _, _) = error else {
+                Issue.record("expected a server error, got \(error)")
+                return
+            }
+            #expect(status == 404)
+        }
+    }
+
     @Test("ephemeral fan-out: anonymous, at most 200 items and 1 MiB per request (§4.6)")
     func ephemeralBatches() async throws {
         let server = Server { _ in Server.json(202, "{}") }

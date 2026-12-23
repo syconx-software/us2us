@@ -94,15 +94,17 @@ extension BRPContent {
     /// it. Sent once after the access-key exchange and again on every change
     /// (a new profile picture is one, §8.9). The picture goes in
     /// `profile_avatar` (field 6), the initial letter as none; the deprecated
-    /// `avatar` (field 2) is never set.
+    /// `avatar` (field 2) is never set. `notify` says that the user turned
+    /// notifications on (§4.8).
     public static func profileUpdate(
-        displayName: String, username: NormalizedUsername, presenceSharing: Bool, picture: ProfilePicture = .initials,
-        updatedAt: Date = Date()
+        displayName: String, username: NormalizedUsername, presenceSharing: Bool, notify: Bool = false,
+        picture: ProfilePicture = .initials, updatedAt: Date = Date()
     ) -> BRPContent {
         var profile = BRPProfileUpdate()
         profile.displayName = displayName
         profile.username = username.value
         profile.presenceSharing = presenceSharing
+        profile.notify = notify
         if let avatar = picture.profileAvatar { profile.profileAvatar = avatar }
         profile.updatedAt = updatedAt.millisecondsSince1970
         return BRPContent(control: .profile(profile))

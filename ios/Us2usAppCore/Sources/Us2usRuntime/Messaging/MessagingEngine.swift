@@ -12,6 +12,11 @@ public enum EngineChange: Sendable, Equatable {
     case typing
     /// A new message arrived (for an in-app banner when it is not on screen).
     case newMessage(AccountId)
+    /// A message a notification announces arrived (§4.8): a visible message
+    /// from an accepted contact, while notifications are on. The runtime
+    /// shows the fixed local notification for it if the app is still
+    /// receiving in the background grace period (§5.4).
+    case notifiable(AccountId)
     /// A conversation was wiped (ghost mode, `ConversationWipe`, or locally).
     case wiped(AccountId)
     /// A safety number changed; sending to this contact is blocked until accepted.

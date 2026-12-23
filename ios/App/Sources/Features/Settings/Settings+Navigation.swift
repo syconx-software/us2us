@@ -50,6 +50,9 @@ final class SettingsFlow {
 /// |---|---|
 /// | `7.1` | 7.1 Ayarlar (= plain `settings`) · `7.1-end` scrolled to the end (Hakkında, Her şeyi sil) · `7.1-access` with the notice of an unanswered token rotation after a restore (`7.1-access-checking`, `7.1-access-unanswered`) · `7.1-blocked` with bora and lale blocked (Engellenenler · 2) |
 /// | `blocked` · `blocked-empty` | 7.1 › Engellenenler (proposed): bora blocked (chat in 4.1) and lale (no chat) / nobody blocked |
+/// | `notifications` · `notifications-on` | 7.1 › Bildirimler: off (the default) / on |
+/// | `notifications-before` `notifications-who` `notifications-why` `notifications-off` | with “Bildirimleri açmadan önce” / the same text to read / “Bildirimler neden kapalı geliyor?” / on, with “Bildirimler kapatılsın mı?” |
+/// | `notifications-turningOn` `notifications-denied` `notifications-blocked` `notifications-failed` `notifications-unsupported` `notifications-unavailable` `notifications-moved` | while turning on / the permission refused / on, but refused in the phone's settings / could not be turned on / the relay offers none / a build without a Firebase project / off after a restore or a transfer |
 /// | `qr` · `erase` · `erase-failed` | 7.1 with the own-QR sheet / the erase confirmation / “Hesap silinemedi.” (the fixtures' relay stays unreachable) |
 /// | `avatar` · `avatar-crop` | 7.1 with “Profil görseli” (proposed) / and the framing screen with the night-pier painting |
 /// | `presence` `autolock` `ghost` `disappearing` `theme` `language` | the 7.1 pickers |
@@ -96,6 +99,12 @@ enum SettingsHarness {
         case "blocked":
             if state == "blocked" { (flow.messenger as? DesignFixturesService)?.loadBlockedPeople() }
             flow.open(.blocked, in: model)
+        case "notifications":
+            if ["notifications-on", "notifications-off", "notifications-blocked"].contains(state) {
+                (flow.messenger as? DesignFixturesService)?.notifications.isOn = true
+            }
+            model.notifications.applyHarness(state)
+            flow.open(.notifications, in: model)
         default: break
         }
     }

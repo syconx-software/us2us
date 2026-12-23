@@ -87,13 +87,13 @@ final class RuntimeFixture {
     let environment: RuntimeEnvironment
     var runtime: AppRuntime
 
-    init() throws {
+    init(awayNotifier: (any AwayMessageNotifying)? = nil) throws {
         directory = try TemporaryDirectory()
         environment = RuntimeEnvironment(
             directories: directory.directories, secureItems: items, biometrics: biometrics, backends: factory,
             clock: clock, vault: VaultController.Configuration(iterations: 1000),
             engine: .fast, reconnectBackoff: Backoff(base: 1, cap: 4, floor: 1), gracePeriod: 30,
-            watchesNetworkPath: false)
+            watchesNetworkPath: false, awayNotifier: awayNotifier)
         runtime = AppRuntime(
             environment: environment, backgroundTasks: tasks, captureEvents: capture,
             pasteboard: SecurePasteboard(pasteboard: board), strings: RuntimeStrings(languageCode: "en"))

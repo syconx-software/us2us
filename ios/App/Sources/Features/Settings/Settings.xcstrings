@@ -72,6 +72,24 @@
         }
       }
     },
+    "a11y.notifications.preview": {
+      "comment": "VoiceOver: the picture of the notification in “Bildirimleri açmadan önce”.",
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bildirim örneği: us2us, Yeni mesaj var"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sample notification: us2us, New message"
+          }
+        }
+      }
+    },
     "a11y.ownQR": {
       "extractionState": "manual",
       "localizations": {
@@ -197,13 +215,13 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bildirim yok. Bilerek."
+            "value": "Bildirimler kapalı gelir"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No notifications. On purpose."
+            "value": "Notifications off by default"
           }
         }
       }
@@ -214,13 +232,13 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mesajlar yalnızca uygulama açıkken gelir."
+            "value": "Sen açmadıkça Apple'a ve Google'a hiçbir şey bildirilmez."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Messages arrive only while the app is open."
+            "value": "Apple and Google are told nothing unless you turn them on."
           }
         }
       }
@@ -2020,6 +2038,834 @@
         }
       }
     },
+    "notifications.before.intro": {
+      "comment": "“Bildirimleri açmadan önce” sheet: the first lines.",
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bildirim açmak, gizliliğinden küçük bir ödün vermek demek. Neyin değişeceğini bil, sonra karar ver."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turning notifications on gives up a little of your privacy. Here is exactly what changes, so you can decide."
+          }
+        }
+      }
+    },
+    "notifications.before.intro.review": {
+      "comment": "“Kim ne görür” sheet (the same content, read from the page at any time): the first lines.",
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bildirimler açıkken neyin, kime göründüğü burada yazıyor."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This is what is visible, and to whom, while notifications are on."
+          }
+        }
+      }
+    },
+    "notifications.before.notNow": {
+      "comment": "“Bildirimleri açmadan önce” sheet: the secondary button; nothing changes.",
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Şimdi değil"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not now"
+          }
+        }
+      }
+    },
+    "notifications.before.same.body": {
+      "comment": "“Bildirimleri açmadan önce” sheet: what stays as it is.",
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mesajların uçtan uca şifreli kalır. Bildirime dokununca uygulama yine gizli kodunla açılır. Mesaj istekleri ve topluluk mesajları bildirim göndermez."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your messages stay end-to-end encrypted. Tapping the notification opens the app behind your secret code, as always. Message requests and community messages don't notify."
+          }
+        }
+      }
+    },
+    "notifications.before.same.title": {
+      "comment": "“Bildirimleri açmadan önce” sheet: what stays as it is — the row's title.",
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Değişmeyenler"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What doesn't change"
+          }
+        }
+      }
+    },
+    "notifications.before.says.body": {
+      "comment": "“Bildirimleri açmadan önce” sheet: under the picture of the notification. The quoted words are push.new_message.",
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yalnızca “Yeni mesaj var”. Kimin yazdığı, ne yazdığı ya da kaç mesaj olduğu hiçbir zaman yazmaz. Uygulamayı açana kadar kaç mesaj gelirse gelsin tek bildirim alırsın."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only “New message”. Never who wrote, what they wrote, or how many messages there are. Until you open the app you get a single notification, however many messages arrive."
+          }
+        }
+      }
+    },
+    "notifications.before.says.label": {
+      "comment": "“Bildirimleri açmadan önce” sheet: section label above the picture of the notification.",
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bildirimde ne yazar"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What the notification says"
+          }
+        }
+      }
+    },
+    "notifications.before.title": {
+      "comment": "“Bildirimleri açmadan önce” sheet: the title (the only way to turn notifications on; before the system's permission question).",
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bildirimleri açmadan önce"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Before you turn them on"
+          }
+        }
+      }
+    },
+    "notifications.before.title.review": {
+      "comment": "The same sheet opened from “Bildirim açıkken kim ne görür?” while notifications are on: the title.",
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kim ne görür"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Who sees what"
+          }
+        }
+      }
+    },
+    "notifications.before.turnOn": {
+      "comment": "“Bildirimleri açmadan önce” sheet: the primary button; the system's permission question follows.",
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bildirimleri aç"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn notifications on"
+          }
+        }
+      }
+    },
+    "notifications.before.undo.body": {
+      "comment": "“Bildirimleri açmadan önce” sheet: turning them off again.",
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bildirimleri istediğin zaman kapatabilirsin; bildirim adresin sunucumuzdan hemen silinir."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can turn notifications off at any time; your notification address is deleted from our server right away."
+          }
+        }
+      }
+    },
+    "notifications.before.undo.title": {
+      "comment": "“Bildirimleri açmadan önce” sheet: turning them off again — the row's title.",
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vazgeçersen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If you change your mind"
+          }
+        }
+      }
+    },
+    "notifications.before.who.contacts.body": {
+      "comment": "“Bildirimleri açmadan önce” sheet: what the contacts' apps learn (ProfileUpdate.notify).",
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uygulamaları bildirim açtığını öğrenir ve sana gönderdikleri mesajları buna göre işaretler."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Their apps learn that you have notifications on, and mark the messages they send you accordingly."
+          }
+        }
+      }
+    },
+    "notifications.before.who.contacts.title": {
+      "comment": "“Bildirimleri açmadan önce” sheet: the user's accepted contacts.",
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kişilerin"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your contacts"
+          }
+        }
+      }
+    },
+    "notifications.before.who.label": {
+      "comment": "“Bildirimleri açmadan önce” sheet: section label above the three rows.",
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kim ne görür"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Who sees what"
+          }
+        }
+      }
+    },
+    "notifications.before.who.platforms.body": {
+      "comment": "“Bildirimleri açmadan önce” sheet, iPhone: what Apple and Google see.",
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bildirim, Google'ın Firebase servisinden ve Apple'ın bildirim servisinden geçer. İkisi de bu telefonda us2us olduğunu ve telefonuna ne zaman bildirim ulaştığını görür; kimin yazdığını ve ne yazdığını göremez."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The notification travels through Google's Firebase service and Apple's push service. Both can see that this phone has us2us and when a notification reaches it. They can't see who wrote or what."
+          }
+        }
+      }
+    },
+    "notifications.before.who.platforms.title": {
+      "comment": "“Bildirimleri açmadan önce” sheet, iPhone: the companies a notification passes through.",
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple ve Google"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple and Google"
+          }
+        }
+      }
+    },
+    "notifications.before.who.server.body": {
+      "comment": "“Bildirimleri açmadan önce” sheet: what the relay stores and learns (PROTOCOL §4.8).",
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu telefonun bildirim adresini hesabınla birlikte saklar ve sana gelen zarflardan hangilerinin mesaj olduğunu öğrenir. İçeriği ve göndereni yine göremez."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It stores this phone's notification address with your account, and learns which of the envelopes sent to you are messages. It still can't see their content or who sent them."
+          }
+        }
+      }
+    },
+    "notifications.before.who.server.title": {
+      "comment": "“Bildirimleri açmadan önce” sheet: the relay.",
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "us2us sunucusu"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The us2us server"
+          }
+        }
+      }
+    },
+    "notifications.caption.off": {
+      "comment": "7.1 › Bildirimler: under the switch while off (iPhone: a notification would pass through Apple and Google).",
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kapalı. Mesajların uygulamayı açtığında gelir; Apple'a ve Google'a hiçbir şey bildirilmez."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Off. Your messages arrive when you open the app; Apple and Google are told nothing."
+          }
+        }
+      }
+    },
+    "notifications.caption.on": {
+      "comment": "7.1 › Bildirimler: under the switch while on. The quoted words are the notification's text (push.new_message).",
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Açık. Uygulama kapalıyken yeni mesaj gelince yalnızca “Yeni mesaj var” yazan tek bir bildirim alırsın; uygulamayı açana kadar ikincisi gelmez."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On. When a message arrives while the app is closed you get a single notification that says only “New message”, and no other until you open the app."
+          }
+        }
+      }
+    },
+    "notifications.denied": {
+      "comment": "7.1 › Bildirimler: the phone's settings refuse notifications for us2us (asked and refused, or turned off later).",
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Telefonun us2us için bildirim izni kapalı. Bildirim almak için telefonun ayarlarından izin ver."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notifications are blocked for us2us in your phone's settings. Allow them there to get notifications."
+          }
+        }
+      }
+    },
+    "notifications.failed.off": {
+      "comment": "7.1 › Bildirimler: could not be turned off (it needs a connection; notifications stay on).",
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bildirimler kapatılamadı. Bağlantını kontrol edip yeniden dene."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't turn notifications off. Check your connection and try again."
+          }
+        }
+      }
+    },
+    "notifications.failed.on": {
+      "comment": "7.1 › Bildirimler: could not be turned on (no connection, Firebase or the relay did not answer).",
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bildirimler şu an açılamadı. Bağlantını kontrol edip yeniden dene."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't turn notifications on right now. Check your connection and try again."
+          }
+        }
+      }
+    },
+    "notifications.footnote.newPhone": {
+      "comment": "7.1 › Bildirimler: footnote after a restore or a transfer — the setting belongs to the phone.",
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bildirimler bu telefonda kapalı. Bu ayar hesabınla birlikte taşınmaz."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notifications are off on this phone. The setting doesn't move with your account."
+          }
+        }
+      }
+    },
+    "notifications.footnote.on": {
+      "comment": "7.1 › Bildirimler: footnote while on — what never notifies (PROTOCOL §4.8).",
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eski sürüm kullanan kişilerinin mesajları, onlar uygulamayı güncelleyene kadar bildirim göndermez. Mesaj istekleri ve topluluk mesajları da bildirim göndermez."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Messages from contacts on an older version don't notify until they update the app. Neither do message requests or community messages."
+          }
+        }
+      }
+    },
+    "notifications.off.body": {
+      "comment": "7.1 › Bildirimler: the confirmation before turning off, the paragraph.",
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bildirim adresin sunucumuzdan silinir. Mesajların uygulamayı açtığında gelir."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your notification address is deleted from our server. Your messages arrive when you open the app."
+          }
+        }
+      }
+    },
+    "notifications.off.confirm": {
+      "comment": "7.1 › Bildirimler: the confirmation's button; it spins while the relay answers.",
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kapat"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn off"
+          }
+        }
+      }
+    },
+    "notifications.off.title": {
+      "comment": "7.1 › Bildirimler: the confirmation before turning off (Doto sheet title).",
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bildirimler kapatılsın mı?"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn notifications off?"
+          }
+        }
+      }
+    },
+    "notifications.openSettings": {
+      "comment": "7.1 › Bildirimler: the button to the phone's settings, under the note about the refused permission.",
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ayarları aç"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Settings"
+          }
+        }
+      }
+    },
+    "notifications.preview.now": {
+      "comment": "The picture of the notification in “Bildirimleri açmadan önce”: the time, as the lock screen writes it (lower case).",
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "şimdi"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "now"
+          }
+        }
+      }
+    },
+    "notifications.switch": {
+      "comment": "7.1 › Bildirimler: the switch.",
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yeni mesaj bildirimi"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New message notification"
+          }
+        }
+      }
+    },
+    "notifications.turnedOff": {
+      "comment": "7.1 › Bildirimler: toast once the relay forgot the address.",
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bildirimler kapalı."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notifications are off."
+          }
+        }
+      }
+    },
+    "notifications.turnedOn": {
+      "comment": "7.1 › Bildirimler: toast once the relay stored the address.",
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bildirimler açık. Uygulama kapalıyken yeni mesaj gelince haber alırsın."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notifications are on. You'll be told when a message arrives while the app is closed."
+          }
+        }
+      }
+    },
+    "notifications.turningOn": {
+      "comment": "7.1 › Bildirimler: under the switch while the permission, Firebase and the relay answer.",
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bildirimler açılıyor…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turning notifications on…"
+          }
+        }
+      }
+    },
+    "notifications.unavailable": {
+      "comment": "7.1 › Bildirimler: this build was made without a Firebase project (Config/Firebase.xcconfig).",
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu sürümde bildirimler kullanılamıyor."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notifications aren't available in this build."
+          }
+        }
+      }
+    },
+    "notifications.unsupported": {
+      "comment": "7.1 › Bildirimler: the relay has no Firebase key (404 from PUT /v1/accounts/me/push).",
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu sunucu bildirim sunmuyor."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This server doesn't offer notifications."
+          }
+        }
+      }
+    },
+    "notifications.who": {
+      "comment": "7.1 › Bildirimler: the row that opens “Bildirimleri açmadan önce” again, to read.",
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bildirim açıkken kim ne görür?"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Who sees what while they're on?"
+          }
+        }
+      }
+    },
+    "notifications.why": {
+      "comment": "7.1 › Bildirimler: the row that opens the explanation.",
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bildirimler neden kapalı geliyor?"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Why do notifications start off?"
+          }
+        }
+      }
+    },
+    "notifications.why.lead": {
+      "comment": "“Bildirimler neden kapalı geliyor?” sheet: the label above the three steps.",
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bildirimler kapalıyken"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "While notifications are off"
+          }
+        }
+      }
+    },
+    "notifications.why.p1": {
+      "comment": "“Bildirimler neden kapalı geliyor?” sheet: first paragraph.",
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bir uygulamanın sana bildirim gönderebilmesi için Apple'a (iPhone) ya da Google'a (Android) haber vermesi gerekir: “Bu telefona bir bildirim var.” Bildirimin içi boş olsa bile bu haber, senin bu uygulamayı kullandığını ve ne zaman bildirim aldığını bu şirketlerin kayıtlarına geçirir. Ayrıca bizim sunucumuzun da hangi hesabın hangi telefona ait olduğunu bilmesini gerektirir."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To send you a notification, an app has to tell Apple (iPhone) or Google (Android): “there's a notification for this phone.” Even if the notification itself is empty, that puts on record that you use the app and when you are notified. It also forces the app's server to know which account belongs to which phone."
+          }
+        }
+      }
+    },
+    "notifications.why.step1": {
+      "comment": "“Bildirimler neden kapalı geliyor?” sheet: step 1.",
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sen uygulamayı açtığında telefonun bizim sunucuya bağlanır."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When you open the app, your phone connects to our server."
+          }
+        }
+      }
+    },
+    "notifications.why.step2": {
+      "comment": "“Bildirimler neden kapalı geliyor?” sheet: step 2.",
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seni bekleyen şifreli mesajları alır ve sunucudan hemen sildirir."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It picks up the encrypted messages waiting for you, and they are deleted from the server right away."
+          }
+        }
+      }
+    },
+    "notifications.why.step3": {
+      "comment": "“Bildirimler neden kapalı geliyor?” sheet: step 3.",
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uygulamayı kapattığında bağlantı da kapanır. Arada kimseye haber gitmez."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When you close the app, the connection closes too. Nobody else is told anything."
+          }
+        }
+      }
+    },
+    "notifications.why.title": {
+      "comment": "“Bildirimler neden kapalı geliyor?” sheet: the title.",
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neden kapalı geliyor?"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Why they start off"
+          }
+        }
+      }
+    },
+    "notifications.why.tradeoff": {
+      "comment": "“Bildirimler neden kapalı geliyor?” sheet: the trade-off, last paragraph.",
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bedeli şu: uygulama kapalıyken yeni mesaj geldiğini göremezsin. Bunu istemiyorsan bildirimleri açabilirsin; açmadan önce neyin değişeceğini tek tek gösteririz."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The trade-off: while the app is closed, you won't see that a message arrived. If you'd rather know, you can turn notifications on; we show you exactly what changes before you do."
+          }
+        }
+      }
+    },
     "restore.cancel": {
       "extractionState": "manual",
       "localizations": {
@@ -3348,6 +4194,60 @@
           "stringUnit": {
             "state": "translated",
             "value": "Device language"
+          }
+        }
+      }
+    },
+    "settings.notifications": {
+      "comment": "7.1 › Gizlilik: the row and the title of its page (docs/copy/notifications.md §2).",
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bildirimler"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notifications"
+          }
+        }
+      }
+    },
+    "settings.notifications.off": {
+      "comment": "7.1 › Gizlilik › Bildirimler: the row's detail while notifications are off (the default).",
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kapalı"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Off"
+          }
+        }
+      }
+    },
+    "settings.notifications.on": {
+      "comment": "7.1 › Gizlilik › Bildirimler: the row's detail while notifications are on.",
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Açık"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On"
           }
         }
       }

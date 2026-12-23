@@ -112,9 +112,11 @@ extension MessagingEngine {
             return .hold
         }
         do {
+            // Decided now, not when it was queued: what the contact last said counts (§4.8, §8.7).
             _ = try await backend.send(
                 content, to: entry.recipient, requestState: contact.requestState,
-                theirAccessKey: contact.theirAccessKey, ephemeral: false)
+                theirAccessKey: contact.theirAccessKey, ephemeral: false,
+                notify: contact.profile.asksNotification(for: content))
             return .sent
         } catch {
             return classify(error, contact: contact)

@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import UserNotifications
 
 /// us2us — a privacy-first 1:1 messenger (AGPL-3.0).
 ///
@@ -38,12 +39,41 @@ final class AppEnvironment {
 
 final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(
+        _ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
+    ) -> Bool {
+        UNUserNotificationCenter.current().delegate = self
+        return true
+    }
+
+    /// Apple's device token, asked for only after the user turned
+    /// notifications on (`FirebaseNotificationGateway`); Firebase's
+    /// app-delegate proxy is off, so it is handed over here.
+    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+        FirebaseNotificationGateway.shared.didRegister(deviceToken: deviceToken)
+    }
+
+    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: any Error) {
+        FirebaseNotificationGateway.shared.didFailToRegister()
+    }
+
+    func application(
         _ application: UIApplication, configurationForConnecting connectingSceneSession: UISceneSession,
         options: UIScene.ConnectionOptions
     ) -> UISceneConfiguration {
         let configuration = UISceneConfiguration(name: nil, sessionRole: connectingSceneSession.role)
         configuration.delegateClass = SceneDelegate.self
         return configuration
+    }
+}
+
+extension AppDelegate: UNUserNotificationCenterDelegate {
+    /// In front, the app shows what arrived itself: never a system
+    /// notification over it (PROTOCOL §4.8).
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+        withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+    ) {
+        completionHandler([])
     }
 }
 

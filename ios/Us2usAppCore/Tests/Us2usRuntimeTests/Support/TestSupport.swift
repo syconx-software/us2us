@@ -165,6 +165,8 @@ struct SentMessage: Sendable {
     let requestState: ConversationRequestState
     let accessKey: Data?
     let ephemeral: Bool
+    /// Marked `notify=1` (§4.8).
+    var notify = false
 
     var isAccessKeyUpdate: Bool {
         if case .control(let control) = content.body, case .accessKey = control.action { return true }
@@ -286,6 +288,11 @@ final class FakeBackend: MessagingBackend, @unchecked Sendable {
         var ownPicture: ProfilePicture = .initials
         var showInSearch = true
         var avatarSyncs = 0
+        /// The notification address the relay holds (§4.8), every write of
+        /// one, and what the next write or removal fails with.
+        var notificationAddress: String?
+        var notificationAddressWrites: [String] = []
+        var notificationAddressFailure: RelayError?
         /// What the relay's avatar records hold, by account.
         var searchPictures: [AccountId: ProfilePicture] = [:]
         var avatarSearches: [(username: String, account: AccountId)] = []
@@ -344,9 +351,37 @@ final class FakeBackend: MessagingBackend, @unchecked Sendable {
         }
     }
 
+    var notificationAddress: String? { state.withLock { $0.notificationAddress } }
+    var notificationAddressWrites: [String] { state.withLock { $0.notificationAddressWrites } }
+
+    func failNextNotificationAddressCall(with error: RelayError) {
+        state.withLock { $0.notificationAddressFailure = error }
+    }
+
+    func setNotificationAddress(_ token: String) async throws {
+        try state.withLock { state in
+            if let failure = state.notificationAddressFailure {
+                state.notificationAddressFailure = nil
+                throw failure
+            }
+            state.notificationAddress = token
+            state.notificationAddressWrites.append(token)
+        }
+    }
+
+    func removeNotificationAddress() async throws {
+        try state.withLock { state in
+            if let failure = state.notificationAddressFailure {
+                state.notificationAddressFailure = nil
+                throw failure
+            }
+            state.notificationAddress = nil
+        }
+    }
+
     func send(
         _ content: BRPContent, to recipient: AccountId, requestState: ConversationRequestState, theirAccessKey: Data?,
-        ephemeral: Bool
+        ephemeral: Bool, notify: Bool
     ) async throws -> SendOutcome {
         try state.withLock { state in
             if let index = state.sendFailures.firstIndex(where: { $0.0 == nil || $0.0 == recipient }) {
@@ -357,7 +392,7 @@ final class FakeBackend: MessagingBackend, @unchecked Sendable {
             state.sent.append(
                 SentMessage(
                     content: content, to: recipient, requestState: requestState, accessKey: theirAccessKey,
-                    ephemeral: ephemeral))
+                    ephemeral: ephemeral, notify: notify))
         }
         return SendOutcome(serverTimestamp: Int64(Date().timeIntervalSince1970 * 1000))
     }

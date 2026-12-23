@@ -292,8 +292,14 @@ core's `UsernameRules`; both are tested against the same case table,
   the session-state changes of a decryption in the same transaction as the
   message stored by `deliver`; otherwise a crash between the two loses the
   message (libsignal rejects the redelivered copy as a duplicate).
-* **No push, no Notification Service Extension.** PROTOCOL.md (change log
-  2026-10-07) removed push notifications: the app receives only while open.
+* **Notifications are optional and off by default; no Notification Service
+  Extension.** The app receives while open. Only when the user turns
+  notifications on (PROTOCOL.md §4.8, §5.4) does the app register this
+  phone's notification address with `RelayClient.setNotificationAddress`
+  and tell its contacts (`ProfileUpdate.notify`); the relay then sends one
+  fixed “New message” through Firebase, with no sender and no content, so
+  there is nothing for an extension to decrypt. The kit links no Firebase:
+  the app does (ios/App/README.md › Notifications).
   Overdue ghost-mode wipes run from a `BGTaskScheduler` task or at the next
   launch via `KeySlotStore.destroyExpiredSlots()`, which needs no DEK.
   In-app banners use `Localizer.current.string(.newMessage)`.
@@ -453,9 +459,10 @@ kod kasası ve yerel depolama şifrelemesi.
 * **Bağlantı ayrımı:** gönderenin kimliğini gizleyen istekler ayrı bir
   `URLSession` üzerinden gider; bağlantı ve TLS oturumu kimlik doğrulamalı
   isteklerle paylaşılmaz (`TLSIsolationTests`, `ios/scripts/tls-probe.py`).
-* **Uygulamada kullanım:** yerel paket olarak ekleyin. Push bildirimi ve
-  Notification Service Extension yoktur; mesajlar yalnızca uygulama açıkken
-  alınır. İleride bir uzantı kütüphaneyi kullanırsa, uygulama ve uzantılar tek
+* **Uygulamada kullanım:** yerel paket olarak ekleyin. Bildirimler isteğe
+  bağlıdır ve kapalı gelir; Notification Service Extension yoktur. Kullanıcı
+  açmadıkça mesajlar yalnızca uygulama açıkken alınır; açarsa sunucu,
+  göndereni ve içeriği olmayan tek bir “Yeni mesaj var” bildirimi yollar. İleride bir uzantı kütüphaneyi kullanırsa, uygulama ve uzantılar tek
   bir dinamik framework üzerinden bağlanmalı (App Group: `group.com.syconx.us2us`).
 * **Diller:** kütüphanenin gösterdiği her metin Türkçe ve İngilizcedir;
   varsayılan İngilizcedir.

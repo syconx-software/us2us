@@ -23,6 +23,9 @@ public struct ContactProfile: Sendable, Equatable {
     /// The contact shares "active now" status. False until its first
     /// `ProfileUpdate` arrives (§8.6).
     public var presenceSharing: Bool
+    /// The contact turned notifications on and asks for `notify=1` on the
+    /// messages sent to it (§4.8). False until a `ProfileUpdate` says so.
+    public var notify: Bool
     /// The contact's last `ProfileUpdate.profile_avatar` (§8.9), checked when
     /// it arrived; the initial letter without one or for a malformed one.
     public var avatar: ProfilePicture
@@ -31,12 +34,13 @@ public struct ContactProfile: Sendable, Equatable {
 
     public init(
         username: NormalizedUsername? = nil, usernameStatus: UsernameStatus = .unchecked, displayName: String? = nil,
-        presenceSharing: Bool = false, avatar: ProfilePicture = .initials, updatedAt: UInt64 = 0
+        presenceSharing: Bool = false, notify: Bool = false, avatar: ProfilePicture = .initials, updatedAt: UInt64 = 0
     ) {
         self.username = username
         self.usernameStatus = usernameStatus
         self.displayName = displayName
         self.presenceSharing = presenceSharing
+        self.notify = notify
         self.avatar = avatar
         self.updatedAt = updatedAt
     }
@@ -55,8 +59,21 @@ public struct ContactProfile: Sendable, Equatable {
             ? nil : update.displayName
         return ContactProfile(
             username: claimed, usernameStatus: claimed == username ? usernameStatus : .unchecked,
-            displayName: displayName, presenceSharing: update.presenceSharing,
+            displayName: displayName, presenceSharing: update.presenceSharing, notify: update.notify,
             avatar: ProfilePicture(update.hasProfileAvatar ? update.profileAvatar : nil), updatedAt: update.updatedAt)
+    }
+
+    /// Whether a sealed send of `content` to this contact carries `notify=1`
+    /// (§4.8): the contact asked for it, and `content` is a text, attachment,
+    /// location or sticker message — the kinds that get a delivery receipt
+    /// (§8.4). Never a reaction, a delete, a live-location tick, a receipt or
+    /// a control message.
+    public func asksNotification(for content: BRPContent) -> Bool {
+        guard notify, case .data(let data) = content.body else { return false }
+        switch data.payload {
+        case .text, .attachment, .location, .sticker: return true
+        case .liveLocation, .reaction, .delete, .none: return false
+        }
     }
 
     /// Whether the username claim still needs a directory check.

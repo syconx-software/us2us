@@ -1151,6 +1151,12 @@ public nonisolated struct BRPProfileUpdate: @unchecked Sendable {
   /// Clears the value of `profileAvatar`. Subsequent reads from it will return its default value.
   public mutating func clearProfileAvatar() {_uniqueStorage()._profileAvatar = nil}
 
+  /// user turned notifications on: mark messages to them with notify=1 (§4.8)
+  public var notify: Bool {
+    get {_storage._notify}
+    set {_uniqueStorage()._notify = newValue}
+  }
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -1314,6 +1320,9 @@ public nonisolated struct BRPBackupContact: Sendable {
   /// Clears the value of `avatar`. Subsequent reads from it will return its default value.
   public mutating func clearAvatar() {self._avatar = nil}
 
+  /// the contact's last ProfileUpdate.notify (§4.8); absent in older backups = false
+  public var notify: Bool = false
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -1426,6 +1435,7 @@ public nonisolated struct BRPTransferSettings: Sendable {
   /// Device preferences, by their raw names; empty: an older phone, the new phone keeps its own.
   public var theme: String = String()
 
+  /// "system", "tr" or "en"
   public var language: String = String()
 
   public var keepScreenOn: Bool = false
@@ -3468,7 +3478,7 @@ nonisolated extension BRPScreenshotNotice: SwiftProtobuf.Message, SwiftProtobuf.
 
 nonisolated extension BRPProfileUpdate: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ProfileUpdate"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}display_name\0\u{1}avatar\0\u{3}updated_at\0\u{1}username\0\u{3}presence_sharing\0\u{3}profile_avatar\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}display_name\0\u{1}avatar\0\u{3}updated_at\0\u{1}username\0\u{3}presence_sharing\0\u{3}profile_avatar\0\u{1}notify\0")
 
   fileprivate class _StorageClass {
     var _displayName: String = String()
@@ -3477,6 +3487,7 @@ nonisolated extension BRPProfileUpdate: SwiftProtobuf.Message, SwiftProtobuf._Me
     var _username: String = String()
     var _presenceSharing: Bool = false
     var _profileAvatar: BRPProfileAvatar? = nil
+    var _notify: Bool = false
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -3493,6 +3504,7 @@ nonisolated extension BRPProfileUpdate: SwiftProtobuf.Message, SwiftProtobuf._Me
       _username = source._username
       _presenceSharing = source._presenceSharing
       _profileAvatar = source._profileAvatar
+      _notify = source._notify
     }
   }
 
@@ -3517,6 +3529,7 @@ nonisolated extension BRPProfileUpdate: SwiftProtobuf.Message, SwiftProtobuf._Me
         case 4: try { try decoder.decodeSingularStringField(value: &_storage._username) }()
         case 5: try { try decoder.decodeSingularBoolField(value: &_storage._presenceSharing) }()
         case 6: try { try decoder.decodeSingularMessageField(value: &_storage._profileAvatar) }()
+        case 7: try { try decoder.decodeSingularBoolField(value: &_storage._notify) }()
         default: break
         }
       }
@@ -3547,6 +3560,9 @@ nonisolated extension BRPProfileUpdate: SwiftProtobuf.Message, SwiftProtobuf._Me
       try { if let v = _storage._profileAvatar {
         try visitor.visitSingularMessageField(value: v, fieldNumber: 6)
       } }()
+      if _storage._notify != false {
+        try visitor.visitSingularBoolField(value: _storage._notify, fieldNumber: 7)
+      }
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -3562,6 +3578,7 @@ nonisolated extension BRPProfileUpdate: SwiftProtobuf.Message, SwiftProtobuf._Me
         if _storage._username != rhs_storage._username {return false}
         if _storage._presenceSharing != rhs_storage._presenceSharing {return false}
         if _storage._profileAvatar != rhs_storage._profileAvatar {return false}
+        if _storage._notify != rhs_storage._notify {return false}
         return true
       }
       if !storagesAreEqual {return false}
@@ -3764,7 +3781,7 @@ nonisolated extension BRPAccountBackup: SwiftProtobuf.Message, SwiftProtobuf._Me
 
 nonisolated extension BRPBackupContact: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".BackupContact"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}account_id\0\u{1}username\0\u{3}display_name\0\u{3}identity_key\0\u{1}verified\0\u{1}blocked\0\u{3}their_access_key\0\u{3}presence_sharing\0\u{3}identity_unaccepted\0\u{1}avatar\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}account_id\0\u{1}username\0\u{3}display_name\0\u{3}identity_key\0\u{1}verified\0\u{1}blocked\0\u{3}their_access_key\0\u{3}presence_sharing\0\u{3}identity_unaccepted\0\u{1}avatar\0\u{1}notify\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -3782,6 +3799,7 @@ nonisolated extension BRPBackupContact: SwiftProtobuf.Message, SwiftProtobuf._Me
       case 8: try { try decoder.decodeSingularBoolField(value: &self.presenceSharing) }()
       case 9: try { try decoder.decodeSingularBoolField(value: &self.identityUnaccepted) }()
       case 10: try { try decoder.decodeSingularMessageField(value: &self._avatar) }()
+      case 11: try { try decoder.decodeSingularBoolField(value: &self.notify) }()
       default: break
       }
     }
@@ -3822,6 +3840,9 @@ nonisolated extension BRPBackupContact: SwiftProtobuf.Message, SwiftProtobuf._Me
     try { if let v = self._avatar {
       try visitor.visitSingularMessageField(value: v, fieldNumber: 10)
     } }()
+    if self.notify != false {
+      try visitor.visitSingularBoolField(value: self.notify, fieldNumber: 11)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -3836,6 +3857,7 @@ nonisolated extension BRPBackupContact: SwiftProtobuf.Message, SwiftProtobuf._Me
     if lhs.presenceSharing != rhs.presenceSharing {return false}
     if lhs.identityUnaccepted != rhs.identityUnaccepted {return false}
     if lhs._avatar != rhs._avatar {return false}
+    if lhs.notify != rhs.notify {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

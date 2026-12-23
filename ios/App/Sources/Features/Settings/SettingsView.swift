@@ -24,6 +24,8 @@ struct SettingsPageView: View {
             AboutView()
         case .blocked:
             BlockedPeopleView()
+        case .notifications:
+            NotificationSettingsView()
         case .restore:
             RestoreBackupView(onClose: model.router.pop, onFinished: model.router.pop)
         case .transferSend:
@@ -97,6 +99,15 @@ struct SettingsRootView: View {
                                         tile: IconTile(content: .glyph(.checks)), title: Text("settings.readReceipts", table: .settings),
                                         isOn: binding(\.readReceipts))
                                         .accessibilityIdentifier("settings.readReceipts")
+                                    GroupedSeparator()
+                                    // Off until turned on, on its own page (PROTOCOL §4.8).
+                                    GroupedNavigationRow(
+                                        tile: IconTile(content: .glyph(.bell)), title: Text("settings.notifications", table: .settings),
+                                        detail: Text(
+                                            model.notifications.isOn ? "settings.notifications.on" : "settings.notifications.off",
+                                            table: .settings)
+                                    ) { flow.open(.notifications, in: model) }
+                                    .accessibilityIdentifier("settings.notifications")
                                     GroupedSeparator()
                                     // Proposed: everyone blocked, also those whose chat is gone.
                                     GroupedNavigationRow(

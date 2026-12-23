@@ -83,6 +83,9 @@ final class DesignFixturesService: MessengerService {
     var restoreAccessPending = false
     /// What “Şimdi kontrol et” finds out next (harness, tests).
     @ObservationIgnored var restoreAccessAnswer: RestoreAccessCheck = .closed
+    /// Notifications as the simulated relay has them (memory only;
+    /// DesignFixturesService+Notifications.swift).
+    var notifications = FixtureNotifications()
     /// Blocked chats as they were before the block (“Engeli kaldır” restores them).
     @ObservationIgnored private var peersBeforeBlock: [ChatID: Peer] = [:]
     /// Accounts the directory gives a username to, when they differ from the

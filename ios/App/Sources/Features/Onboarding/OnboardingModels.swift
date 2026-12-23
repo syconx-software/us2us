@@ -31,16 +31,18 @@ final class OnboardingFlowModel {
     private var confirmedCode: String?
     private let messenger: any MessengerService
     private let onFinished: () -> Void
+    private let onRestored: () -> Void
     private let onReturnToLock: () -> Void
 
     /// - Parameter onReturnToLock: 2.3 failed but left a vault on this
     ///   phone, locked (``SetupInterruption``): the lock takes over.
     init(
         messenger: any MessengerService, onFinished: @escaping () -> Void,
-        onReturnToLock: @escaping () -> Void = {}
+        onRestored: @escaping () -> Void = {}, onReturnToLock: @escaping () -> Void = {}
     ) {
         self.messenger = messenger
         self.onFinished = onFinished
+        self.onRestored = onRestored
         self.onReturnToLock = onReturnToLock
         username = UsernameStepModel(messenger: messenger)
         code = SecretCodeStepModel(messenger: messenger)
@@ -205,6 +207,7 @@ final class OnboardingFlowModel {
             return .network
         }
         confirmedCode = nil
+        if mode == .restore { onRestored() }
         onFinished()
         return nil
     }

@@ -252,6 +252,7 @@ public final class AppRuntime {
         lockState = .locked
         guard let session else { return }
         session.inGrace = true
+        session.awayAnnounced = false
         graceToken = backgroundTasks.begin(name: "us2us.grace") { [weak self] in
             self?.graceExpired()
         }
@@ -1131,6 +1132,15 @@ public final class AppRuntime {
             }
         case .safetyNumberChanged(let peer):
             safetyNumberChanges.insert(peer)
+        case .notifiable:
+            // §5.4: still receiving in the background grace period, where the
+            // relay sends no notification (the connection is open). Once per
+            // background period, like the relay's own.
+            if let session, session.inGrace, phase == .background, !session.awayAnnounced {
+                session.awayAnnounced = true
+                environment.awayNotifier?.messageArrivedWhileAway()
+            }
+            return
         case .downloadProgress(let message, let peer, let fraction):
             // The bubble's ring only; the messages themselves did not change.
             if peer == openPeer { downloadProgress[message] = max(downloadProgress[message] ?? 0, fraction) }
@@ -1432,6 +1442,8 @@ final class Session {
     let supervisor: ConnectionSupervisor
     /// In the background grace period (UI locked, still receiving).
     var inGrace = false
+    /// The local notification of this background period was shown (§5.4).
+    var awayAnnounced = false
     /// Grace over, but live location is being shared: store open, socket closed.
     var liveLocationOnly = false
     private var listeners: [Task<Void, Never>] = []

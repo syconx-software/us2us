@@ -8,6 +8,8 @@ struct InboundOutcome {
     var listChanged = false
     var messagesChanged = false
     var newMessage = false
+    /// What a notification would announce (§4.8): the kinds a contact's app marks.
+    var notifiable = false
     var notices: [SystemNotice] = []
     var safetyNumberChanged = false
     var typing: Bool?
@@ -186,6 +188,8 @@ extension MessagingEngine {
             if state == .accepted && Self.hasAttachment(data) { outcome.downloads = true }
             // §8.4: delivery receipts always, for accepted contacts' visible messages.
             if ReceiptPolicy.wantsDeliveryReceipt(for: message.content, state: state) {
+                // The same messages a contact's app marks for a notification (§4.8).
+                outcome.notifiable = settings.notifications
                 try tx.outbox.enqueue(
                     BRPContent(receipt: .delivery, messageIds: [record.messageId]), to: message.sender, now: now)
                 outcome.wakeOutbox = true
@@ -340,6 +344,7 @@ extension MessagingEngine {
         if outcome.messagesChanged || !outcome.notices.isEmpty { emit(.messages(peer)) }
         if outcome.listChanged { emit(.conversations) }
         if outcome.newMessage { emit(.newMessage(peer)) }
+        if outcome.notifiable { emit(.notifiable(peer)) }
         if outcome.downloads { startDownloads() }
         if outcome.wakeOutbox { outboxWake.signal() }
         mirrorNoticeDeadline(peer)
@@ -376,15 +381,16 @@ extension MessagingEngine {
         try tx.contacts.setProfileSent(at: now, to: account)
     }
 
-    /// The complete `ProfileUpdate` (§8.7): the display name and presence
-    /// setting from the runtime state, the username and the profile picture
-    /// (§8.9) from the account in the vault.
+    /// The complete `ProfileUpdate` (§8.7): the display name, the presence
+    /// setting and whether notifications are on (§4.8) from the runtime
+    /// state, the username and the profile picture (§8.9) from the account
+    /// in the vault.
     func ownProfile(_ tx: StorageTransaction, now: Date) throws -> BRPContent {
         guard let account = try tx.account.load() else { throw EngineError.stopped }
         return .profileUpdate(
             displayName: String(settings.displayName.utf8Prefix(ContentLimits.maxDisplayNameBytes)),
-            username: account.username, presenceSharing: settings.presenceSharing, picture: account.profilePicture,
-            updatedAt: now)
+            username: account.username, presenceSharing: settings.presenceSharing, notify: settings.notifications,
+            picture: account.profilePicture, updatedAt: now)
     }
 
     /// A conversation just became accepted. Settings we wrote while it was

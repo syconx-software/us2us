@@ -1,0 +1,19 @@
+// The Firebase project the app registers with for its optional notifications
+// (PROTOCOL.md §4.8; docs/copy/notifications.md). The values are injected at
+// build time and never committed: put them in Config/Firebase.local.xcconfig
+// (git-ignored), from the iOS app of your own Firebase project:
+//
+//   U2_FIREBASE_APP_ID = 1:000000000000:ios:0000000000000000000000
+//   U2_FIREBASE_SENDER_ID = 000000000000
+//   U2_FIREBASE_API_KEY = …
+//   U2_FIREBASE_PROJECT_ID = …
+//
+// Without them the app builds and runs as before, and 7.1 › Bildirimler
+// says that this build offers no notifications.
+
+U2_FIREBASE_APP_ID =
+U2_FIREBASE_SENDER_ID =
+U2_FIREBASE_API_KEY =
+U2_FIREBASE_PROJECT_ID =
+
+#include? "Firebase.local.xcconfig"

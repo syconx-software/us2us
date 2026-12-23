@@ -391,7 +391,7 @@ public actor Messenger {
     }
 
     /// Changes the username on the relay (§3.3). Afterwards send a complete
-    /// ``BRPContent/profileUpdate(displayName:username:presenceSharing:picture:updatedAt:)``
+    /// ``BRPContent/profileUpdate(displayName:username:presenceSharing:notify:picture:updatedAt:)``
     /// to every accepted contact (§8.7). The relay deleted the avatar record
     /// with the change; a published picture is sealed again under the new
     /// name in the background (§8.10).
@@ -634,10 +634,12 @@ public actor Messenger {
     ///   - includeSenderUsername: only while our request is pending (§6.4).
     ///   - ephemeral: deliver only if the recipient is online (typing, live-location
     ///     ticks, presence replies); requires an access key.
+    ///   - notify: the recipient asked to be notified of this message
+    ///     (``ContactProfile/asksNotification(for:)``, §4.8); only sent with an access key.
     @discardableResult
     public func send(
         _ content: BRPContent, to recipient: AccountId, authorization: DeliveryAuthorization,
-        includeSenderUsername: Bool = false, ephemeral: Bool = false
+        includeSenderUsername: Bool = false, ephemeral: Bool = false, notify: Bool = false
     ) async throws -> SendMessageResponse {
         if case .community = content.body { throw MessengerError.invalidContent(.malformedField("community transport")) }
         if ephemeral, case .proofOfWork = authorization { throw MessengerError.ephemeralRequiresAccessKey }
@@ -661,7 +663,7 @@ public actor Messenger {
             relayAuthorization = .proofOfWork(try await ProofOfWork.solveRelayChallenge(challenge))
         }
         let response = try await relay.sendMessage(
-            envelope, to: recipient, authorization: relayAuthorization, ephemeral: ephemeral)
+            envelope, to: recipient, authorization: relayAuthorization, ephemeral: ephemeral, notify: notify)
         // Our envelope key went along with it (§6.5): later envelopes of this process leave it out.
         if !ephemeral { envelopeKeys.announced(recipient) }
         return response
@@ -671,14 +673,16 @@ public actor Messenger {
     @discardableResult
     public func send(
         _ content: BRPContent, to recipient: AccountId, requestState: ConversationRequestState,
-        theirAccessKey: Data?, ephemeral: Bool = false
+        theirAccessKey: Data?, ephemeral: Bool = false, notify: Bool = false
     ) async throws -> SendMessageResponse {
         guard let delivery = MessageRequestPolicy.delivery(state: requestState, theirAccessKey: theirAccessKey) else {
             throw MessengerError.blocked
         }
         return try await send(
             content, to: recipient, authorization: delivery.authorization,
-            includeSenderUsername: delivery.includeSenderUsername, ephemeral: ephemeral)
+            includeSenderUsername: delivery.includeSenderUsername, ephemeral: ephemeral,
+            // Marked between accepted contacts only (§4.8).
+            notify: notify && requestState == .accepted)
     }
 
     /// Fans out a presence announcement (§8.6) to eligible contacts in as few

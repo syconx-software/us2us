@@ -54,6 +54,8 @@ final class AppModel {
 
     let messenger: any MessengerService
     let preferences: AppPreferences
+    /// Notifications on this phone: off until turned on (PROTOCOL §4.8).
+    let notifications: NotificationsModel
     let configuration: AppConfiguration
     let clock: U2Clock
     let router = U2Router<AppRoute>()
@@ -63,9 +65,12 @@ final class AppModel {
     weak var securityWindow: SecurityOverlayController?
     @ObservationIgnored private let pickerActivity: SystemPickerActivity
 
+    /// - Parameter notificationGateway: the phone's side of notifications;
+    ///   by default Firebase for the live service and a simulated one for
+    ///   the design's data.
     init(
         configuration: AppConfiguration, preferences: AppPreferences, messenger: (any MessengerService)? = nil,
-        pickerActivity: SystemPickerActivity = .shared
+        pickerActivity: SystemPickerActivity = .shared, notificationGateway: (any NotificationGateway)? = nil
     ) {
         self.pickerActivity = pickerActivity
         self.configuration = configuration
@@ -101,6 +106,10 @@ final class AppModel {
             service = Self.makeLiveService(relayURL: configuration.relayURL)
         }
         self.messenger = service
+        let gateway: any NotificationGateway =
+            notificationGateway
+            ?? (service is RealMessengerService ? FirebaseNotificationGateway.shared : FixtureNotificationGateway())
+        notifications = NotificationsModel(messenger: service, preferences: preferences, gateway: gateway)
         service.connectDevicePreferences { [preferences] in
             DevicePreferencesSnapshot(
                 theme: preferences.theme.rawValue, language: preferences.language.rawValue,
@@ -113,8 +122,12 @@ final class AppModel {
         if service is RealMessengerService {
             start = service.hasAccount ? .locked : .welcome
             // No account (a fresh start, or a wipe the app did not live to
-            // finish): nothing of an earlier account's acknowledgements stays.
-            if !service.hasAccount { preferences.hasAcknowledgedSaveNotice = false }
+            // finish): nothing of an earlier account's acknowledgements
+            // stays, nor its registration for notifications.
+            if !service.hasAccount {
+                preferences.hasAcknowledgedSaveNotice = false
+                notifications.accountGone()
+            }
         }
 
         switch start {
@@ -216,6 +229,8 @@ final class AppModel {
 
     func sceneDidBecomeActive() {
         messenger.scenePhaseChanged(.active)
+        // What “Yeni mesaj var” announced is here: it leaves the lock screen.
+        notifications.appBecameActive()
         // Back without having been in the background: dissolve the cover.
         if overlay == .privacyCover && !lockIsDue {
             dismissOverlay()
@@ -233,6 +248,7 @@ final class AppModel {
     /// content is complete underneath instead of fading in at the same time
     /// (which dipped through the background).
     func didUnlock() {
+        Task { await notifications.didUnlock() }
         guard phase == .locked else {
             dismissOverlay()
             return
@@ -255,6 +271,7 @@ final class AppModel {
     /// 2.3 “Kurulumu tamamla” succeeded: replace the root with 4.1 (cross-fade 0.5 s).
     func didFinishOnboarding() {
         applyTransferredPreferences()
+        Task { await notifications.didUnlock() }
         router.setPath([])
         onboardingEntry = .welcome
         isLeavingOnboarding = true
@@ -285,6 +302,7 @@ final class AppModel {
     /// received media.
     func forgetAccountPreferences() {
         preferences.hasAcknowledgedSaveNotice = false
+        notifications.accountGone()
     }
 
     /// 3.3 › 7.3 finished restoring inside the lock: the restored vault needs
