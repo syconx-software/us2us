@@ -4,6 +4,7 @@ import { loadConfig, type RelayConfig } from './lib/config'
 import { DiskSpace } from './lib/disk-space'
 import { describeError } from './lib/errors'
 import { EnvelopeIdGenerator } from './lib/envelope-id'
+import { FcmSender } from './lib/fcm'
 import { Logger } from './lib/logger'
 import { PowAuthority, RegistrationLoad, type PowPurpose } from './lib/pow'
 import { ConcurrencyLimiter, PairKeys, RateLimiter } from './lib/rate-limit'
@@ -17,10 +18,13 @@ import { EnvelopeKeyStore } from './services/envelope-keys'
 import { Mailbox } from './services/mailbox'
 import { MediaStore } from './services/media'
 import { PreKeyStore } from './services/prekeys'
+import { PushNotifier, PushTokenStore } from './services/push'
 import { RetentionSweeper } from './services/retention'
 import { CommunityStore } from './services/communities'
 import { Suspensions } from './services/suspensions'
 
+/** Firebase keeps a message for an offline phone at most 28 days. */
+const FCM_MAX_TTL_SECONDS = 28 * 24 * 3600
 const HOUSEKEEPING_INTERVAL_MS = 60_000
 const DISK_CHECK_INTERVAL_MS = 5_000
 
@@ -37,6 +41,9 @@ export class Relay {
   readonly preKeys: PreKeyStore
   readonly envelopeKeys: EnvelopeKeyStore
   readonly mailbox: Mailbox
+  readonly pushTokens: PushTokenStore
+  /** Notifications (§4.8); null on a relay that sends none. */
+  readonly push: PushNotifier | null
   readonly media: MediaStore
   readonly communities: CommunityStore
   readonly suspensions: Suspensions
@@ -82,12 +89,19 @@ export class Relay {
     })
     this.registrationLoad = new RegistrationLoad(config.powDifficultyRegister, config.powDifficultyRegisterMax, config.powRegisterAdaptPerHour)
     this.persister = new EnvelopePersister(this.mailbox, this.logger)
+    this.pushTokens = new PushTokenStore(this.database)
+    this.push = config.push && new PushNotifier(this.pushTokens, new FcmSender(config.push.account, {
+      endpoint: config.push.endpoint,
+      ttlSeconds: Math.min(FCM_MAX_TTL_SECONDS, Math.floor(config.envelopeTtlMs / 1000)),
+    }), this.logger)
     this.sessions = new SessionManager({
       mailbox: this.mailbox,
       persister: this.persister,
       ackTimeoutMs: config.wsAckTimeoutMs,
       idleTimeoutMs: config.wsIdleTimeoutMs,
       logger: this.logger,
+      undelivered: (account, accountKey) => this.push?.stored(account, accountKey),
+      present: accountKey => this.push?.present(accountKey),
     })
     this.retention = new RetentionSweeper({
       database: this.database,
@@ -117,7 +131,7 @@ export class Relay {
     })
     this.every(Math.min(15_000, Math.ceil(this.config.wsIdleTimeoutMs / 3)), () => this.sessions.sweepIdle())
 
-    this.logger.info('relay started', { trustProxy: this.config.trustProxy })
+    this.logger.info('relay started', { trustProxy: this.config.trustProxy, notifications: this.push !== null })
     try {
       await this.database.db.select({ id: accounts.id }).from(accounts).limit(1)
     } catch (error) {
@@ -175,6 +189,7 @@ export class Relay {
     const uploads = await this.accounts.delete(accountId)
     this.accountCache.forget(accountId)
     this.sessions.disconnect(accountKey, CLOSE_UNAUTHORIZED, 'account deleted', true)
+    this.push?.present(accountKey)
     this.persister.drop(accountKey)
     this.mailbox.forgetUsage(accountKey)
     // The account is gone either way; files left here are found by the retention sweep.
@@ -223,6 +238,7 @@ export class Relay {
   beginShutdown(): void {
     for (const timer of this.timers) clearInterval(timer)
     this.timers.length = 0
+    this.push?.stop()
     this.sessions.shutdown()
   }
 

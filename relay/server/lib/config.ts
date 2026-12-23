@@ -1,5 +1,7 @@
+import { readFileSync, statSync } from 'node:fs'
 import { isIP } from 'node:net'
 import { MAX_CLIENT_GENERATION } from './client-generation'
+import { FCM_ENDPOINT, parseServiceAccount, type ServiceAccount } from './fcm'
 import { EPHEMERAL_BATCH_MAX_ITEMS } from './validation'
 
 /**
@@ -39,6 +41,8 @@ export interface RateLimits {
   avatarDelete: Rate
   /** `PUT /v1/keys/envelope` (publishing the envelope key record), per account (§4.11). */
   envelopeKeyWrite: Rate
+  /** `PUT` and `DELETE /v1/accounts/me/push` (the notification address), per account (§4.11). */
+  pushWrite: Rate
   keyFetch: Rate
   /**
    * Bundles handed out per target account with one-time keys; past it a
@@ -129,6 +133,12 @@ export interface RelayConfig {
    * serves every client.
    */
   minClientGeneration: number | null
+  /**
+   * Notifications (§4.8): the Firebase service account of
+   * FCM_SERVICE_ACCOUNT_FILE and where its messages go. `null` (unset): the
+   * relay sends none and talks to no third party at all.
+   */
+  push: { account: ServiceAccount, endpoint: string } | null
   trustProxy: boolean
   /** Peer addresses whose proxy header is believed (TRUST_PROXY=1 only). */
   trustProxyFrom: string[]
@@ -251,6 +261,7 @@ export function loadConfig(source: Env = process.env): RelayConfig {
     minClientGeneration: env.raw('MIN_CLIENT_GENERATION') === undefined
       ? null
       : env.int('MIN_CLIENT_GENERATION', 1, 1, MAX_CLIENT_GENERATION),
+    push: parsePush(env),
     trustProxy: env.bool('TRUST_PROXY', false),
     trustProxyFrom: parseProxyPeers(env),
     trustProxyHeader: parseProxyHeader(env),
@@ -266,6 +277,7 @@ export function loadConfig(source: Env = process.env): RelayConfig {
       avatarWrite: env.rate('RATE_LIMIT_AVATAR_WRITE', { limit: 30, windowMs: DAY }),
       avatarDelete: env.rate('RATE_LIMIT_AVATAR_DELETE', { limit: 200, windowMs: DAY }),
       envelopeKeyWrite: env.rate('RATE_LIMIT_ENVELOPE_KEY_WRITE', { limit: 20, windowMs: HOUR }),
+      pushWrite: env.rate('RATE_LIMIT_PUSH_WRITE', { limit: 20, windowMs: HOUR }),
       keyFetch: env.rate('RATE_LIMIT_KEY_FETCH', { limit: 120, windowMs: HOUR }),
       keyTarget: env.rate('RATE_LIMIT_KEY_TARGET', { limit: 60, windowMs: HOUR }),
       send: env.rate('RATE_LIMIT_SEND', { limit: 600, windowMs: MINUTE }),
@@ -313,6 +325,31 @@ export function loadConfig(source: Env = process.env): RelayConfig {
   }
   if (env.problems.length > 0) throw new ConfigError(env.problems)
   return config
+}
+
+/**
+ * FCM_SERVICE_ACCOUNT_FILE: the key file of a Firebase service account that
+ * may send messages. Read once, here, so that a relay with a broken key
+ * refuses to start instead of silently sending nothing; a file that other
+ * users of the host can read is refused too. FCM_ENDPOINT is for tests:
+ * Google's own address, or a loopback one.
+ */
+function parsePush(env: EnvReader): RelayConfig['push'] {
+  const file = env.raw('FCM_SERVICE_ACCOUNT_FILE')
+  const endpoint = env.string('FCM_ENDPOINT', FCM_ENDPOINT)
+  if (endpoint !== FCM_ENDPOINT && !/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(endpoint)) {
+    env.problems.push(`FCM_ENDPOINT must be ${FCM_ENDPOINT} (or http://127.0.0.1:<port> in tests)`)
+  }
+  if (file === undefined) return null
+  try {
+    if ((statSync(file).mode & 0o077) !== 0) throw new Error('must be readable by its owner only (chmod 600)')
+    return { account: parseServiceAccount(readFileSync(file, 'utf8')), endpoint }
+  } catch (error) {
+    // Only a reason this module wrote, or the code of a failed read: never the file's content.
+    const reason = error instanceof Error && !('code' in error) ? error.message : 'cannot be read'
+    env.problems.push(`FCM_SERVICE_ACCOUNT_FILE ${reason}`)
+    return null
+  }
 }
 
 /** TRUST_PROXY_FROM: comma-separated peer addresses (normally the local nginx). */

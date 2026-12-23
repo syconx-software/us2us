@@ -13,6 +13,8 @@ export interface PendingEnvelope {
   acked: boolean
   /** Authorized by proof-of-work (§4.6); stored as such and counted against the mailbox's share for it. */
   viaPow?: boolean
+  /** Sent with `notify=1` by a contact (§4.8). Kept in memory only, never stored with the envelope. */
+  notify?: boolean
   ackTimer?: NodeJS.Timeout
   /**
    * Set when a live session first takes the envelope. Past it, the envelope

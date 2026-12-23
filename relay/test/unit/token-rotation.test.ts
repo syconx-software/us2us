@@ -313,11 +313,14 @@ describe('tokenRotationBody', () => {
 
 /**
  * A database with one account row, as the rotation's transaction sees it:
- * the row read under the lock and the update written back.
+ * the row read under the lock, the update written back, and the delete of
+ * the account's notification address.
  */
 class OneRowDatabase {
   row: { authTokenHash: Buffer } | undefined
   locks: string[] = []
+  /** Deletes of the notification address, which belongs to the phone with the old token. */
+  addressDeletes = 0
   /** Makes the update fail like a write that hits the unique token index. */
   duplicate = false
 
@@ -344,6 +347,11 @@ class OneRowDatabase {
         },
       }),
     }),
+    delete: () => ({
+      where: async () => {
+        this.addressDeletes++
+      },
+    }),
   }
 
   asDatabase(): Database {
@@ -365,12 +373,14 @@ describe('AccountStore.rotateAuthTokenHash', () => {
     expect(await rotation(database)).toBe('replaced')
     expect(database.row!.authTokenHash).toEqual(next)
     expect(database.locks).toEqual(['update'])
+    expect(database.addressDeletes).toBe(1)
   })
 
   it('reports a rotation that already happened as unchanged', async () => {
     const database = new OneRowDatabase(next)
     expect(await rotation(database)).toBe('unchanged')
     expect(database.row!.authTokenHash).toEqual(next)
+    expect(database.addressDeletes).toBe(0)
   })
 
   it('leaves a token that another rotation replaced alone', async () => {
@@ -378,6 +388,7 @@ describe('AccountStore.rotateAuthTokenHash', () => {
     const database = new OneRowDatabase(elsewhere)
     expect(await rotation(database)).toBe('stale')
     expect(database.row!.authTokenHash).toEqual(elsewhere)
+    expect(database.addressDeletes).toBe(0)
   })
 
   it('reports a deleted account and a token that belongs to another account', async () => {

@@ -1,3 +1,7 @@
+import { generateKeyPairSync } from 'node:crypto'
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { ConfigError, loadConfig } from '../../server/lib/config'
 
@@ -118,6 +122,44 @@ describe('loadConfig', () => {
     expect(loadConfig({ ...base, MIN_CLIENT_GENERATION: '1' }).minClientGeneration).toBe(1)
     for (const value of ['0', '-1', '2.5', 'two', '1000001']) {
       expect(problems({ MIN_CLIENT_GENERATION: value }), value).toEqual([expect.stringContaining('MIN_CLIENT_GENERATION')])
+    }
+  })
+
+  it('sends no notifications unless a Firebase service account is given, and refuses a broken one', () => {
+    expect(loadConfig(base).push).toBeNull()
+    expect(loadConfig(base).rateLimits.pushWrite).toEqual({ limit: 20, windowMs: 3_600_000 })
+    expect(loadConfig({ ...base, FCM_SERVICE_ACCOUNT_FILE: '  ' }).push).toBeNull()
+
+    const dir = mkdtempSync(join(tmpdir(), 'us2us-config-'))
+    try {
+      const { privateKey } = generateKeyPairSync('rsa', {
+        modulusLength: 2048,
+        privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+        publicKeyEncoding: { type: 'spki', format: 'pem' },
+      })
+      const good = join(dir, 'good.json')
+      const key = JSON.stringify({ type: 'service_account', project_id: 'us2us-test', client_email: 'a@b.iam.gserviceaccount.com', private_key: privateKey })
+      writeFileSync(good, key, { mode: 0o600 })
+      const config = loadConfig({ ...base, FCM_SERVICE_ACCOUNT_FILE: good })
+      expect(config.push).toMatchObject({ endpoint: 'https://fcm.googleapis.com', account: { projectId: 'us2us-test' } })
+      expect(loadConfig({ ...base, FCM_SERVICE_ACCOUNT_FILE: good, FCM_ENDPOINT: 'http://127.0.0.1:4010' }).push?.endpoint).toBe('http://127.0.0.1:4010')
+
+      const secret = '-----BEGIN PRIVATE KEY-----\nbm90LWZvci10aGUtbG9n\n-----END PRIVATE KEY-----\n'
+      const broken = join(dir, 'broken.json')
+      writeFileSync(broken, JSON.stringify({ type: 'service_account', project_id: 'us2us-test', client_email: 'a@b.iam.gserviceaccount.com', private_key: secret }), { mode: 0o600 })
+      expect(problems({ FCM_SERVICE_ACCOUNT_FILE: broken })).toEqual(['FCM_SERVICE_ACCOUNT_FILE private_key cannot be read'])
+      for (const mode of [0o640, 0o604, 0o644]) {
+        const shared = join(dir, `shared-${mode}.json`)
+        writeFileSync(shared, key, { mode })
+        chmodSync(shared, mode)
+        expect(problems({ FCM_SERVICE_ACCOUNT_FILE: shared })).toEqual(['FCM_SERVICE_ACCOUNT_FILE must be readable by its owner only (chmod 600)'])
+      }
+      expect(problems({ FCM_SERVICE_ACCOUNT_FILE: join(dir, 'missing.json') })).toEqual(['FCM_SERVICE_ACCOUNT_FILE cannot be read'])
+      for (const endpoint of ['https://example.com', 'http://127.0.0.1', 'http://localhost:4010', 'http://127.0.0.1:4010/x', 'https://fcm.googleapis.com/']) {
+        expect(problems({ FCM_SERVICE_ACCOUNT_FILE: good, FCM_ENDPOINT: endpoint }), endpoint).toEqual([expect.stringContaining('FCM_ENDPOINT')])
+      }
+    } finally {
+      rmSync(dir, { recursive: true })
     }
   })
 })

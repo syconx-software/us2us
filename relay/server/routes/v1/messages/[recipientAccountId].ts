@@ -32,6 +32,12 @@ const UNAVAILABLE_RETRY_SECONDS = 30
  * online, so a wrong key gets the same answer as a right one and the
  * envelope is dropped without a word.
  *
+ * `notify=1` (§4.8) marks an envelope its recipient asked to be notified of.
+ * It counts only on a stored send authorized by the access key, so nobody
+ * but an accepted contact can make a phone ring, and it changes nothing
+ * about the answer. The mark is kept with the envelope only while the
+ * envelope is in memory.
+ *
  * A suspended recipient is answered like one that does not exist.
  */
 export default defineApiRoute({
@@ -79,8 +85,12 @@ export default defineApiRoute({
     // Last, so that a refused envelope takes nothing from the free space.
     if (!relay.disk.reserve(body.length)) throw unavailable(UNAVAILABLE_RETRY_SECONDS)
     const id = relay.envelopeIds.next(now, false, recipientKey)
-    const envelope: PendingEnvelope = { recipient, recipientKey, id, idKey: id.toString('hex'), serverTimestamp: now, body, acked: false, viaPow }
-    if (!relay.sessions.deliver(envelope)) relay.persister.enqueue([envelope])
+    const notify = !viaPow && getQuery(event).notify === '1'
+    const envelope: PendingEnvelope = { recipient, recipientKey, id, idKey: id.toString('hex'), serverTimestamp: now, body, acked: false, viaPow, notify }
+    if (!relay.sessions.deliver(envelope)) {
+      relay.persister.enqueue([envelope])
+      if (notify) relay.push?.stored(recipient, recipientKey)
+    }
     return accepted(event, id, now)
   },
 })

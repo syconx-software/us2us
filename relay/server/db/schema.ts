@@ -14,8 +14,10 @@ import {
 
 /*
  * One-to-one storage (PROTOCOL.md §4.10): public keys, ciphertext,
- * hashes of secrets, and timestamps. No usernames, personal contacts,
- * plaintext message content, device or push tokens. The opt-in community
+ * hashes of secrets, and timestamps. No usernames, personal contacts or
+ * plaintext message content, and nothing about a phone, with one opt-in
+ * exception: the notification address of an account whose user turned
+ * notifications on (`push_tokens`, §4.8). The opt-in community
  * extension additionally stores public names, signed membership, requests
  * and authenticated delivery metadata (COMMUNITIES.md). All times are UTC
  * milliseconds in BIGINT columns, except the deliberately coarse last-seen
@@ -153,6 +155,25 @@ export const envelopeKeys = mysqlTable('envelope_keys', {
   createdAt: bigint('created_at', { mode: 'number', unsigned: true }).notNull(),
   signature: binary('signature', { length: 64 }).notNull(),
 })
+
+/**
+ * Notification addresses (PROTOCOL.md §4.8): at most one per account, and
+ * only for an account whose user turned notifications on. `token` is the
+ * address: the Firebase installation ID the user's phone registered with
+ * Firebase Cloud Messaging (ASCII); `tokenHash` is its SHA-256, which keeps
+ * an address with one account at a time. Nothing else is kept: not when a notification was asked for, nor
+ * whether one is outstanding (the relay remembers that in memory only). The
+ * row goes when the user turns notifications off, when the auth token is
+ * rotated (a restore or a move to another phone), when Firebase reports the
+ * address gone, and with the account.
+ */
+export const pushTokens = mysqlTable('push_tokens', {
+  accountId: binary('account_id', { length: 16 }).primaryKey().references(() => accounts.id, { onDelete: 'cascade' }),
+  token: varbinary('token', { length: 4096 }).notNull(),
+  tokenHash: binary('token_hash', { length: 32 }).notNull(),
+}, table => [
+  uniqueIndex('push_tokens_token_hash').on(table.tokenHash),
+])
 
 /**
  * Accounts the operator suspended for breaking the terms of use

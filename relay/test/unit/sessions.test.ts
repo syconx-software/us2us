@@ -75,9 +75,9 @@ class FakeSocket implements SessionSocket {
 
 const ids = new EnvelopeIdGenerator()
 
-function envelope(recipient: Buffer): PendingEnvelope {
+function envelope(recipient: Buffer, notify = false): PendingEnvelope {
   const id = ids.next()
-  return { recipient, recipientKey: recipient.toString('hex'), id, idKey: id.toString('hex'), serverTimestamp: Date.now(), body: randomBytes(8), acked: false }
+  return { recipient, recipientKey: recipient.toString('hex'), id, idKey: id.toString('hex'), serverTimestamp: Date.now(), body: randomBytes(8), acked: false, notify }
 }
 
 const wire = (entry: StoredEnvelope) => entry.id.toString('base64url')
@@ -100,8 +100,18 @@ function setup(ackTimeoutMs = 60_000) {
   const mailbox = new FakeMailbox()
   const logger = new Logger('error')
   const persister = new EnvelopePersister(mailbox as unknown as Mailbox, logger)
-  const sessions = new SessionManager({ mailbox: mailbox as unknown as Mailbox, persister, ackTimeoutMs, idleTimeoutMs: 60_000, logger })
-  return { mailbox, persister, sessions }
+  /** What the session manager reported about notifications (§4.8), in order. */
+  const reports: string[] = []
+  const sessions = new SessionManager({
+    mailbox: mailbox as unknown as Mailbox,
+    persister,
+    ackTimeoutMs,
+    idleTimeoutMs: 60_000,
+    logger,
+    undelivered: (account, accountKey) => reports.push(`undelivered ${account.toString('hex') === accountKey ? accountKey : 'mismatch'}`),
+    present: accountKey => reports.push(`present ${accountKey}`),
+  })
+  return { mailbox, persister, sessions, reports }
 }
 
 async function live(sessions: SessionManager, account: Buffer, socket = new FakeSocket()) {
@@ -308,6 +318,81 @@ describe('SessionManager', () => {
     expect(second.ids).toEqual([wire(inWrite), wire(queued), 'queue_empty'])
     expect(mailbox.rows.has(queued.idKey)).toBe(false)
     expect(persister.size).toBe(0)
+  })
+
+  it('reports a marked envelope that is stored after its ack timeout, and the next frame as the app being there', async () => {
+    const { mailbox, sessions, reports } = setup(40)
+    const account = randomBytes(16)
+    const key = account.toString('hex')
+    const { session } = await live(sessions, account)
+    expect(reports).toEqual([`present ${key}`])
+
+    const first = envelope(account, true)
+    const second = envelope(account, true)
+    sessions.deliver(first)
+    sessions.deliver(second)
+    await until(() => mailbox.rows.has(first.idKey) && mailbox.rows.has(second.idKey))
+    expect(reports).toEqual([`present ${key}`, `undelivered ${key}`, `undelivered ${key}`])
+
+    sessions.touch(session)
+    sessions.touch(session)
+    expect(reports).toEqual([`present ${key}`, `undelivered ${key}`, `undelivered ${key}`, `present ${key}`])
+    // Stored already: closing the socket reports nothing more.
+    sessions.closed(session)
+    expect(reports).toHaveLength(4)
+  })
+
+  it('reports a marked envelope that was unacknowledged when its socket closed', async () => {
+    const { mailbox, sessions, reports } = setup()
+    const account = randomBytes(16)
+    const key = account.toString('hex')
+    const { session } = await live(sessions, account)
+    const entry = envelope(account, true)
+    sessions.deliver(envelope(account))
+    sessions.deliver(entry)
+    await tick()
+    sessions.closed(session)
+    expect(reports).toEqual([`present ${key}`, `undelivered ${key}`])
+    await until(() => mailbox.rows.has(entry.idKey))
+  })
+
+  it('reports nothing for unmarked or acknowledged envelopes, nor when the relay itself ends a session', async () => {
+    const { sessions, reports } = setup(40)
+    const plain = randomBytes(16)
+    const opened = await live(sessions, plain)
+    sessions.deliver(envelope(plain))
+    await new Promise(resolve => setTimeout(resolve, 80))
+    sessions.closed(opened.session)
+
+    const acked = randomBytes(16)
+    const reader = await live(sessions, acked)
+    const entry = envelope(acked, true)
+    sessions.deliver(entry)
+    await tick()
+    await sessions.acknowledge(acked, [entry.id])
+    sessions.closed(reader.session)
+
+    const rotated = randomBytes(16)
+    await live(sessions, rotated)
+    sessions.deliver(envelope(rotated, true))
+    await tick()
+    sessions.disconnect(rotated.toString('hex'), 4401, 'token rotated', false)
+
+    const replaced = randomBytes(16)
+    const old = await live(sessions, replaced)
+    sessions.deliver(envelope(replaced, true))
+    await tick()
+    await live(sessions, replaced)
+    expect(old.socket.closedWith).toBe(4001)
+
+    const restarted = randomBytes(16)
+    await live(sessions, restarted)
+    sessions.deliver(envelope(restarted, true))
+    await tick()
+    sessions.shutdown()
+
+    expect(reports.filter(report => report.startsWith('undelivered'))).toEqual([])
+    expect(reports).toEqual([plain, acked, rotated, replaced, replaced, restarted].map(account => `present ${account.toString('hex')}`))
   })
 
   it('refuses connections once shutdown has begun', () => {

@@ -73,6 +73,8 @@ export class LiveSession {
   /** Closed because the account was deleted: nothing it holds may be stored again. */
   discarded = false
   lastFrameAt = Date.now()
+  /** A `notify` envelope of this session was stored unacknowledged (§4.8) and no frame came since. */
+  unanswered = false
 
   constructor(
     readonly account: Buffer,
@@ -141,6 +143,10 @@ export class SessionManager {
     maxHoldMs?: number
     /** By default MAX_HELD_BYTES. */
     maxHeldBytes?: number
+    /** §4.8: a `notify` envelope was stored because its session did not acknowledge it. */
+    undelivered?: (account: Buffer, accountKey: string) => void
+    /** §4.8: the account's app is there: it connected, or sent a frame after `undelivered`. */
+    present?: (accountKey: string) => void
   }) {}
 
   isOnline(accountKey: string): boolean {
@@ -199,6 +205,7 @@ export class SessionManager {
     }
     const previous = this.sessions.get(accountKey)
     this.sessions.set(accountKey, session)
+    this.deps.present?.(accountKey)
     if (previous) {
       this.retire(previous)
       // They keep their hold limit, so reconnecting cannot keep them in memory.
@@ -217,7 +224,17 @@ export class SessionManager {
     if (session.closed) return
     this.retire(session)
     if (this.sessions.get(session.accountKey) === session) this.sessions.delete(session.accountKey)
+    const notify = !this.shuttingDown && [...session.pending.values()].some(entry => entry.notify)
     this.persistPending(session)
+    if (notify) this.deps.undelivered?.(session.account, session.accountKey)
+  }
+
+  /** A frame arrived: the client is reading, and anything it was notified of is answered. */
+  touch(session: LiveSession): void {
+    session.lastFrameAt = Date.now()
+    if (!session.unanswered) return
+    session.unanswered = false
+    this.deps.present?.(session.accountKey)
   }
 
   /**
@@ -399,7 +416,11 @@ export class SessionManager {
 
   /** No ack in time, or the hold limit passed: the envelope goes to the mailbox. */
   private ackTimedOut(session: LiveSession, entry: PendingEnvelope): void {
-    if (this.release(session, entry)) this.deps.persister.enqueue([entry])
+    if (!this.release(session, entry)) return
+    this.deps.persister.enqueue([entry])
+    if (!entry.notify || this.shuttingDown) return
+    session.unanswered = true
+    this.deps.undelivered?.(session.account, session.accountKey)
   }
 
   private scheduleFlush(session: LiveSession): void {

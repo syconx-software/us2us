@@ -286,6 +286,7 @@ message ProfileUpdate {
   string username = 4;                      // current normalized username; a claim until checked (§3.3)
   bool presence_sharing = 5;                // user shares "active now" status (reciprocal, §8.6)
   ProfileAvatar profile_avatar = 6;         // profile picture; absent = the initial letter (§8.9)
+  bool notify = 7;                          // user turned notifications on: mark messages to them with notify=1 (§4.8)
 }
 
 // A profile picture (docs/PROTOCOL.md §8.9): a built-in preset or a photo.
@@ -341,6 +342,7 @@ message BackupContact {
   // changed, sending blocked (§5.5, §6.3)
   bool identity_unaccepted = 9;
   ProfileAvatar avatar = 10;                // the contact's last ProfileUpdate.profile_avatar (§8.9); absent = none
+  bool notify = 11;                         // the contact's last ProfileUpdate.notify (§4.8); absent in older backups = false
 }
 
 // ---------------------------------------------------------------------------

@@ -16,7 +16,9 @@ import { useRelay } from '../../../../relay'
  * the deprecated form for older clients, in which the relay chooses the
  * token and returns it. The old token stops working at once (there is no
  * grace period), and a WebSocket opened with it is closed with 4401; its
- * unacknowledged envelopes are kept for the new token.
+ * unacknowledged envelopes are kept for the new token. The account's
+ * notification address (§4.8) is forgotten with the old token: it belongs
+ * to the phone that held it.
  */
 export default defineApiRoute({
   POST: async (event) => {
@@ -32,6 +34,7 @@ export default defineApiRoute({
     if (outcome === 'replaced') {
       relay.accountCache.forget(accountId)
       relay.sessions.disconnect(accountId.toString('hex'), CLOSE_UNAUTHORIZED, 'token rotated', false)
+      relay.push?.present(accountId.toString('hex'))
     }
     return chosen ? null : { authToken: encodeB64u(authToken) }
   },

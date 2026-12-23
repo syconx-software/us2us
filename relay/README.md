@@ -9,9 +9,10 @@ the profile picture of a user who leaves "Show in search" on, stored
 encrypted under the username: anyone who knows or guesses the username, the
 relay included, can open it. Opening or previewing an invite link
 (`/u/<name>`, served by this process) tells it that username in clear. What
-it can still see or infer is in PROTOCOL.md §9. There are no push notifications (PROTOCOL.md §1, §4.8): the relay
-holds no device tokens and talks to no third party; phones receive while the
-app is open. The same process serves the small public website (`/tr`, `/en`,
+it can still see or infer is in PROTOCOL.md §9. Notifications are opt-in (PROTOCOL.md §1, §4.8): unless a
+user turns them on the relay holds nothing about their phone, and unless the
+operator gives it a Firebase key (`FCM_SERVICE_ACCOUNT_FILE`) it talks to no
+third party at all; phones receive while the app is open. The same process serves the small public website (`/tr`, `/en`,
 privacy policy, support, "why we built it").
 
 The contract is [`docs/PROTOCOL.md`](../docs/PROTOCOL.md) (§4 is the relay
@@ -127,6 +128,22 @@ Things worth knowing:
   recipients and never stored. They need the recipient's access key, and the
   answer is the same whether the key was right and whether the recipient is
   online, so nobody can probe who is online (§4.6).
+- **Notifications (opt-in, §4.8).** Only with `FCM_SERVICE_ACCOUNT_FILE`
+  set; without it `PUT /v1/accounts/me/push` answers `404` and the relay
+  contacts nobody. With it, the relay stores one notification address (the
+  Firebase installation ID the phone registered with, or the registration
+  token of an Android phone with an older Google Play services) per account whose
+  user turned notifications on (`push_tokens`: the address and its hash,
+  no time, no counter). When an envelope that a contact
+  marked `notify=1` is stored instead of delivered (no socket, no ack in
+  time, or the socket closed), it asks Firebase for one fixed "new message"
+  notification, after the send has been answered, and for no other until
+  the account's app was there again; which accounts are waiting is kept in
+  memory only (`server/services/push.ts`). The request carries the token
+  and the same message for everyone (`server/lib/fcm.ts`), never an account
+  or envelope id. A token that Firebase reports gone is deleted; so is the
+  token of an account whose auth token is rotated or that is deleted.
+  Failures are logged as a count, never with a token.
 - **Ordering.** Mailbox ids are `ms timestamp ‖ counter ‖ random`, so
   `(recipient, id)` is both the primary key and arrival order. Ephemeral ids
   are random (with a flag bit), so a presence batch does not number its
@@ -160,8 +177,8 @@ Things worth knowing:
 of use, which have their own `app/content/why.ts` and `app/content/terms.ts`
 (the apps link to the terms pages before an account is created); the
 pages are Vue components in `app/components/` rendered once at build time. The privacy policy follows
-PROTOCOL.md §4.10 and §9 (including the known limits), the "no
-notifications" texts `docs/copy/no-push.md`.
+PROTOCOL.md §4.10 and §9 (including the known limits), the notification
+texts `docs/copy/notifications.md`.
 
 - **Nothing from other origins.** Fonts (Inter, Doto, Martian Mono; latin and
   latin-ext woff2 from Google Fonts, SIL OFL, licences next to them) are in
@@ -602,7 +619,10 @@ picture or setting, one-time pre-keys are gone (clients refill when
 `GET /v1/keys/status` reports fewer than 20), envelope key records
 (`envelope_keys`, PROTOCOL.md §4.5) are gone, so lookups answer
 `envelopeKey: null` (apps keep the keys they already pinned and learn the
-others from messages), mailboxes are empty, and a token rotated after the
+others from messages), notification addresses (`push_tokens`, PROTOCOL.md
+§4.8) are gone, so nobody is notified until their app opens once and stores
+its address again (never back them up: a backup would keep the address of a
+user who turned notifications off), mailboxes are empty, and a token rotated after the
 backup is valid again until the account rotates it once more.
 
 ## Acting on a report
@@ -699,6 +719,7 @@ stop the relay at startup with a list of every problem.
 | `RETENTION_INTERVAL_SECONDS` | 300 | Sweep interval |
 | `SUSPENSION_CHECK_SECONDS` | 10 | How often the list of suspended accounts is read; a suspension takes effect within this time ([Acting on a report](#acting-on-a-report)) |
 | `MIN_CLIENT_GENERATION` | unset (off) | Oldest app generation served (`X-Us2us-Generation`, none = 1; PROTOCOL.md §2.2); older apps get `426 app_update_required` on every request and WebSocket upgrade except `/v1/health` |
+| `FCM_SERVICE_ACCOUNT_FILE` | unset (no notifications) | Path of the key file (JSON) of a Firebase service account that may send Cloud Messaging messages (PROTOCOL.md §4.8). Unset: the relay stores no notification address, answers `PUT /v1/accounts/me/push` with `404` and contacts no third party. Set: the file must be readable by the relay's user only (`chmod 600`), and a file that is missing, shared or not a usable key stops the relay at startup. Keep it out of the repository and out of backups |
 | `RATE_LIMIT_POW` | 30/min | per IP |
 | `RATE_LIMIT_REGISTER` | 5/hour | per IP, failed attempts included |
 | `RATE_LIMIT_REGISTER_PREFIX` | 20/hour | per IPv6 /48 (an IPv4 address: its own bucket) |
@@ -714,6 +735,7 @@ stop the relay at startup with a list of every problem.
 | `RATE_LIMIT_AVATAR_WRITE` | 30/day | per account, `PUT /v1/accounts/me/avatar` |
 | `RATE_LIMIT_AVATAR_DELETE` | 200/day | per account, `DELETE /v1/accounts/me/avatar`; separate, so a used-up store budget never delays taking a picture out of search |
 | `RATE_LIMIT_ENVELOPE_KEY_WRITE` | 20/hour | per account, `PUT /v1/keys/envelope` (publishing the envelope key record) |
+| `RATE_LIMIT_PUSH_WRITE` | 20/hour | per account, `PUT` and `DELETE /v1/accounts/me/push` together (the notification address) |
 | `RATE_LIMIT_KEY_FETCH` | 120/hour | per account |
 | `RATE_LIMIT_KEY_TARGET` | 60/hour | per target account, bundles with one-time keys; beyond, bundles carry the signed and last-resort keys only |
 | `RATE_LIMIT_MEDIA_UPLOADS` | 60/hour | per account |
@@ -751,9 +773,14 @@ ayarını açık bırakan kullanıcının profil resmidir; kullanıcı adıyla
 herkes, aktarıcı da dahil, onu açabilir. Bir davet bağlantısının (`/u/<ad>`,
 aynı süreç sunar) açılması ya da önizlenmesi o kullanıcı adını ona açıkça
 bildirir. Yine de görebildikleri ve çıkarabilecekleri
-PROTOCOL.md §9’dadır. Bildirim (push)
-yoktur: aktarıcı cihaz belirteci tutmaz ve hiçbir üçüncü tarafla
-konuşmaz; telefonlar mesajları uygulama açıkken alır. Aynı süreç küçük web sitesini de (`/tr`, `/en`, gizlilik
+PROTOCOL.md §9’dadır. Bildirim isteğe bağlıdır
+(PROTOCOL.md §1, §4.8): kullanıcı bildirimi açmadıkça aktarıcı onun telefonu
+hakkında hiçbir şey tutmaz; işletmeci bir Firebase anahtarı
+(`FCM_SERVICE_ACCOUNT_FILE`) vermedikçe de hiçbir üçüncü tarafla konuşmaz.
+Bildirimi açan kullanıcı için yalnızca telefonun bildirim adresi saklanır ve
+uygulama kapalıyken ilk mesajda, içinde hesap, gönderen ya da içerik
+olmayan tek bir “Yeni mesaj var” bildirimi istenir; uygulama yeniden açılana
+kadar ikincisi istenmez. Telefonlar mesajları uygulama açıkken alır. Aynı süreç küçük web sitesini de (`/tr`, `/en`, gizlilik
 politikası, kullanım koşulları, destek, “Neden yaptık”) sunar. Site başka hiçbir kaynaktan dosya yüklemez: yazı
 tipleri, ikonlar, betikler ve three.js us2us.app üzerinden gelir; JavaScript
 kapalıyken de tamamen okunur (bkz. [Website](#website)). Protokolün tamamı `docs/PROTOCOL.md` dosyasındadır.

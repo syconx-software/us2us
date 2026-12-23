@@ -31,6 +31,7 @@ export default defineApiRoute({
     holdSlot(event, `fetch:${accountKey}`, 1, 'another fetch of this mailbox is still running')
 
     const relay = useRelay()
+    relay.push?.present(accountKey)
     await relay.persister.flushed(accountKey, Date.now() + FLUSH_WAIT_MS)
     const { envelopes, more } = await relay.mailbox.page(accountId, limit, PAGE_BYTES)
     return {

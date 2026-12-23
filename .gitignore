@@ -49,6 +49,9 @@ xcuserdata/
 *.xcresult
 # release archives and exported .ipa files (ios/App/scripts/archive.sh)
 ios/App/build/
+# the Firebase project of a build (ios/App/Config/Firebase.xcconfig)
+ios/App/Config/Firebase.local.xcconfig
+android/firebase.local.properties
 
 # ── local design sources ─────────────────────────────────────────────────
 *.dc.html

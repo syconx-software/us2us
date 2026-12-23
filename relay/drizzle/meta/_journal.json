@@ -43,6 +43,13 @@
       "when": 1796507523050,
       "tag": "0005_envelope_keys",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "5",
+      "when": 1798028346002,
+      "tag": "0006_push_tokens",
+      "breakpoints": true
     }
   ]
 }

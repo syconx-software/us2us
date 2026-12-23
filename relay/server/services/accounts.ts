@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray, isNotNull, isNull, lt, lte, ne } from 'drizzle-orm'
 import { isDuplicateKey, retryOnDeadlock, type Database, type Db } from '../db/client'
-import { accounts, avatars, communities, envelopeKeys, envelopes, media, oneTimePreKeys, usernames } from '../db/schema'
+import { accounts, avatars, communities, envelopeKeys, envelopes, media, oneTimePreKeys, pushTokens, usernames } from '../db/schema'
 import { constantTimeEqual, sha256 } from '../lib/crypto'
 import type { EnvelopeKey, RegistrationRequest } from '../lib/validation'
 import { envelopeKeyColumns } from './envelope-keys'
@@ -179,7 +179,8 @@ export class AccountStore {
    * replaced: of two rotations started with the same token (two phones
    * restoring one backup), one wins and the other finds it `stale`. A
    * rotation to the token the account already has is `unchanged`, so a
-   * repeated request succeeds without changing anything.
+   * repeated request succeeds without changing anything. A rotation that
+   * replaces the token forgets the account's notification address with it.
    */
   async rotateAuthTokenHash(accountId: Buffer, current: Buffer, next: Buffer): Promise<TokenRotation> {
     try {
@@ -190,6 +191,8 @@ export class AccountStore {
         if (row.authTokenHash.equals(next)) return 'unchanged'
         if (!row.authTokenHash.equals(current)) return 'stale'
         await tx.update(accounts).set({ authTokenHash: next }).where(eq(accounts.id, accountId))
+        // The notification address (§4.8) belongs to the phone that held the old token.
+        await tx.delete(pushTokens).where(eq(pushTokens.accountId, accountId))
         return 'replaced'
       })
     } catch (error) {

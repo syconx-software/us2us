@@ -26,6 +26,9 @@ const SIGNATURE_LENGTH = 64
 const KEM_PUBLIC_KEY_MAX = 2048
 /** An envelope key (§4.5) is an X-Wing (X25519 + ML-KEM-768) public key. */
 export const ENVELOPE_PUBLIC_KEY_LENGTH = 1216
+/** A notification address (§4.8): Firebase calls its installation IDs opaque, so the limits are generous. */
+export const PUSH_ADDRESS_MIN = 16
+export const PUSH_ADDRESS_MAX = 4096
 
 export interface OneTimePreKey {
   keyId: number
@@ -204,6 +207,20 @@ export function envelopeKeyRecord(body: unknown): EnvelopeKey {
     createdAt: integer(json.createdAt, 'createdAt', 1, Number.MAX_SAFE_INTEGER),
     signature: bytes(json.signature, 'signature', SIGNATURE_LENGTH),
   }
+}
+
+/**
+ * The body of `PUT /v1/accounts/me/push` (§4.8): the Firebase installation
+ * ID the phone registered with Firebase Cloud Messaging. The relay cannot
+ * tell a real one from a made-up one; it checks the alphabet and the
+ * length, and Firebase refuses the rest.
+ */
+export function pushAddressBody(body: unknown): string {
+  const { address } = object(body, 'body')
+  if (typeof address !== 'string' || address.length < PUSH_ADDRESS_MIN || address.length > PUSH_ADDRESS_MAX || !/^[A-Za-z0-9_:.-]+$/.test(address)) {
+    throw badRequest(`address must be a notification address of ${PUSH_ADDRESS_MIN} to ${PUSH_ADDRESS_MAX} characters`)
+  }
+  return address
 }
 
 export function usernameHashBody(body: unknown): Buffer {

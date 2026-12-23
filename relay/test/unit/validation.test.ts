@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '../../server/lib/errors'
-import { accessKeyHashBody, envelopeIds, envelopeKeyRecord, ephemeralBatch, keyUploadRequest, registrationRequest } from '../../server/lib/validation'
+import { accessKeyHashBody, envelopeIds, envelopeKeyRecord, ephemeralBatch, keyUploadRequest, pushAddressBody, registrationRequest } from '../../server/lib/validation'
 import { b64u, registrationBody } from '../support/client'
 
 const pow = { token: 't', nonce: '1' }
@@ -119,5 +119,25 @@ describe('envelopeKeyRecord', () => {
       expect(rejects(() => envelopeKeyRecord(body))).toContain(field)
     }
     for (const body of [null, [], 'x', 1, undefined]) expect(rejects(() => envelopeKeyRecord(body))).toContain('body')
+  })
+})
+
+describe('pushAddressBody', () => {
+  const address = 'dGVzdC1mSWQtMDEyMzQ1Ng'
+
+  it('accepts an installation ID and the shortest and longest addresses', () => {
+    expect(pushAddressBody({ address })).toBe(address)
+    expect(pushAddressBody({ address: 'a_b-c:d.e'.repeat(4) })).toHaveLength(36)
+    expect(pushAddressBody({ address: 'a'.repeat(16) })).toBe('a'.repeat(16))
+    expect(pushAddressBody({ address: 'a'.repeat(4096) })).toHaveLength(4096)
+  })
+
+  it('refuses anything that is not one', () => {
+    for (const value of ['', 'a'.repeat(15), 'a'.repeat(4097), `${'a'.repeat(40)} b`, `${'a'.repeat(40)}\n`, `${'a'.repeat(40)}/x`, `${'a'.repeat(40)}é`, 7, null, undefined, ['a'.repeat(40)]]) {
+      expect(rejects(() => pushAddressBody({ address: value }))).toContain('address')
+    }
+    // The name the field had before installation IDs is not read.
+    expect(rejects(() => pushAddressBody({ token: address }))).toContain('address')
+    for (const body of [null, [], 'x', 1, undefined]) expect(rejects(() => pushAddressBody(body))).toContain('body')
   })
 })

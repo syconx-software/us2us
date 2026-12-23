@@ -104,7 +104,7 @@ export const relayWebSocketHooks: Partial<Hooks> = {
     const session = peer.context.session as LiveSession | undefined
     if (!session || session.closed) return
     const relay = useRelay()
-    session.lastFrameAt = Date.now()
+    relay.sessions.touch(session)
     if (!relay.limiter.take('ws-frames', session.accountKey, relay.config.rateLimits.wsFrames).ok) {
       return peer.close(CLOSE_POLICY_VIOLATION, 'rate limited')
     }

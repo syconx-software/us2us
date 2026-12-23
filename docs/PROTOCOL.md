@@ -8,6 +8,27 @@ them is a bug — fix it in the same change.
 Key words MUST, SHOULD, MAY are used as in RFC 2119.
 
 > **Change log**
+> * 2026-12-23: **notifications, for users who turn them on** (§1, §1.1,
+>   §4.3, §4.6, §4.8, §4.10, §4.11, §5.4, §8.7, §9; additive on the wire
+>   and at the relay; supersedes the 2026-10-07 entry on push below).
+>   Notifications stay off unless the user turns them on in the app, which
+>   first says what that shows to whom. The Firebase installation ID the
+>   phone registered with Firebase Cloud Messaging is then stored for the
+>   account (`PUT /v1/accounts/me/push`; `DELETE` forgets it, as do a token rotation
+>   and deleting the account), and the user's accepted contacts learn it
+>   from `ProfileUpdate.notify` (field 7; kept with the contact, also in a
+>   backup: `BackupContact` field 11) and add `notify=1` to the sealed
+>   sends of `text`, `attachment`, `location` and `sticker` messages to that
+>   user. When such an envelope is stored instead of delivered, the relay
+>   asks Firebase, for both platforms, for one fixed notification ("Yeni
+>   mesaj var" / "New message"; the words are in the app): no sender, no
+>   content, no count, no account id, and one per absence, however many
+>   messages follow, until the app was there again. The relay keeps the
+>   token and nothing else: no time, no counter. For a user who leaves
+>   notifications off nothing changes: no token, no mark on the envelopes
+>   sent to them, no contact with Apple or Google. A relay without a
+>   Firebase key answers `404` and stays as before. Message requests and
+>   community messages never notify.
 > * 2026-12-06: **post-quantum sealed sender: envelope v2** (§4.3, §4.4,
 >   §4.5, §4.11, §5.5, §6.1–§6.3, §6.5, §9; additive on the wire, at the
 >   relay and in the backup). Every account of a current app has an
@@ -420,11 +441,17 @@ for everyone) using separate APIs/mailboxes. Its explicit membership and
 authenticated transport expose more metadata to the relay; the one-to-one
 guarantees and wire format in this document remain unchanged.
 
-**No push notifications, by design.** us2us does not use Apple Push
-Notification service or Firebase Cloud Messaging at all. Messages are
-received only while the app is open. The relay therefore talks to no third
-party, holds no device tokens, and Apple/Google learn nothing about who uses
-us2us or when they receive messages. See §5.4.
+**Notifications are off unless the user turns them on.** By default us2us
+does not use Apple Push Notification service or Firebase Cloud Messaging at
+all: messages are received only while the app is open, the relay holds no
+device token and talks to no third party, and Apple and Google learn
+nothing about who uses us2us or when they receive messages. A user who
+wants to be told about a new message while the app is closed can turn
+notifications on, after the app has said what that changes (§4.8, §5.4):
+Google and, for an iPhone, Apple then learn that this phone uses us2us and
+when a notification reaches it, and the relay stores the phone's
+notification address for the account. The notification says only that
+there is a new message, never from whom or what.
 
 ### 1.1 Load budget
 
@@ -456,8 +483,9 @@ Concrete rules that keep the relay light:
   mailbox limits (§4.6).
 * **Connections only while the app is open.** A phone holds one WebSocket
   while the app is in the foreground and closes it when the app goes to the
-  background. There is no push and no background polling, so idle users cost
-  the relay nothing.
+  background. There is no background polling, and a notification (§4.8,
+  only for users who turned them on) costs the relay one small request per
+  absence, not per message, so idle users cost the relay nothing.
 * **Ephemeral traffic is never stored** (typing, live-location ticks).
 * **Receipts are batched** (one `ReceiptMessage` may carry many ids).
 * **Media is compressed on the phone before upload** (images ≤ 2048 px long
@@ -735,7 +763,8 @@ rotation and never the token it replaces, stored before the request is sent
 request with `SHA-256(newAuthToken)` and never sends a token back. The old
 token stops working immediately (an open WebSocket is closed with `4401`).
 Used right after restoring a backup on a new phone (§5.5), so the old phone
-loses access.
+loses access. The account's notification address (§4.8), if it has one, is
+deleted in the same transaction: it is the old phone's.
 
 * Only the account's current token can be replaced. A request whose token
   another rotation replaced while it ran gets `401`, so of two phones
@@ -769,7 +798,8 @@ SHA-256(accessKey)`; `accessKey` is 16 random bytes. `null` disables
 access-key delivery (everyone must use PoW).
 
 **Delete account** — `DELETE /v1/accounts/me` → `204`. Deletes the account,
-all its keys (its envelope key record included), its mailbox, the media it uploaded and its avatar record with
+all its keys (its envelope key record included), its mailbox, the media it uploaded, its notification address
+(§4.8) and its avatar record with
 its version (§4.12), releases its current
 and held username hashes immediately, and closes its WebSocket with `4401`.
 Irreversible.
@@ -875,6 +905,14 @@ Query parameters:
   answered `202` with the same body shape, whether it is right or wrong
   (a wrong key is silently dropped) and whether or not the recipient is
   connected. Otherwise anyone could probe whether a user is online.
+* `notify=1` — the envelope carries a message its recipient asked to be
+  notified of (§4.8). A client sets it only for a contact whose current
+  `ProfileUpdate` says `notify = true`, and only for the message kinds
+  listed there. The relay honours it only on a stored send authorized by
+  `X-Access-Key`; with `X-PoW`, with `ephemeral=1`, with any other value and
+  on a relay that sends no notifications it is ignored. It never changes
+  the response, and the relay keeps the mark only while the envelope is in
+  memory, never with the stored envelope.
 
 Body: the sealed envelope bytes (§6.1), max 64 KiB.
 → `202 {"id": "<b64u 16>", "serverTimestamp": 1760000000000}`. `404` if the
@@ -990,10 +1028,133 @@ Close codes sent by the relay:
 | `4401` | auth token rotated or account deleted |
 | `4403` | account suspended (§4.3); do not reconnect |
 
-### 4.8 Push notifications
+### 4.8 Notifications (opt-in)
 
-None. The relay has no push endpoints, stores no device tokens and never
-contacts Apple, Google or any other third party (§1, §5.4).
+Off by default, for every account. Nothing in this section happens for a
+user who never turns notifications on: the relay holds nothing about the
+phone, no envelope sent to the user is marked, and neither the relay nor
+the app contacts Apple, Google or any other third party. The app MUST NOT
+start the Firebase SDK, which registers the installation with Google,
+before the user turned notifications on.
+
+A user who turns notifications on (the app first shows what follows from
+it, §5.4) gets one notification while the app is away, saying only that
+there is a new message. It travels through Firebase Cloud Messaging (FCM)
+on both platforms; for an iPhone, Firebase hands it to Apple's push
+service.
+
+**Notification address** — `PUT /v1/accounts/me/push` (auth)
+`{"address": "<Firebase installation ID>"}` → `204`. The address is the
+Firebase installation ID (FID) the phone registered with FCM. An Android
+phone whose Google Play services cannot register by installation ID
+(older than 26.12) gets a registration token from Firebase instead, and
+that is its address. The relay stores either as it is (16–4096 characters
+of `A–Z a–z 0–9 _ : . -`, anything else is `400`) and names it to Firebase
+as `fid` when it has the shape of an installation ID (22 characters of
+`A–Z a–z 0–9 _ -`), otherwise as `token`. The relay stores it for the account in place of any stored
+one. An address belongs to one account at a time: storing it removes it
+from any other account, so a phone that got a new account is never
+notified for the old one.
+`DELETE /v1/accounts/me/push` (auth) → `204`, whether or not one was
+stored. The address is also deleted when the auth token is rotated (it
+belongs to the phone that held the old token, §4.3), when Firebase reports
+it as no longer registered, and with the account. A relay that sends no
+notifications (no Firebase key configured) answers `PUT` with
+`404 not_found` and stores nothing; the app then tells the user that this
+relay offers none.
+
+The relay stores the address and its SHA-256 (for the one-account rule) and
+nothing else about notifications: no time, no counter, no record of a
+notification having been asked for.
+
+**Which envelopes** — the relay cannot tell a message from a receipt, so
+the sender's app says so. A user with notifications on sends
+`ProfileUpdate.notify = true` to their accepted contacts (§8.7). A contact
+holding that profile adds `notify=1` (§4.6) to its sealed sends to the user
+that carry a `DataMessage` with a `text`, `attachment`, `location` or
+`sticker` payload (the kinds that get a delivery receipt, §8.4), queued
+resends included, and to nothing else: not to reactions, deletes, live
+location, receipts, typing, presence, profile or control messages, and
+never to a contact whose stored profile does not say `notify = true`.
+Message requests (`X-PoW`) cannot notify, so nobody but an accepted contact
+can make a phone ring. Community messages (COMMUNITIES.md) do not notify.
+
+**When** — the relay asks for a notification when an envelope marked
+`notify=1` goes to the mailbox instead of to the app:
+
+* the account has no WebSocket open when the envelope is accepted, or
+* the envelope was sent on the account's WebSocket and not acknowledged in
+  time (§1.1; a phone that the operating system suspended keeps a socket
+  open without reading it), or
+* the WebSocket closed with the envelope unacknowledged.
+
+Not when the relay itself ends the connection (restart, token rotation,
+suspension), and not for an account that acknowledges on its socket.
+
+**Once per absence** — after asking for a notification the relay asks for
+no other for that account until the account's app was there again: it
+opened its WebSocket, sent a frame on it after an unacknowledged envelope,
+fetched its mailbox (`GET /v1/messages`) or stored its address again. A
+user who is away therefore gets one notification, however many messages
+follow. The relay remembers this in memory only; after a relay restart an
+account that is still away MAY be notified once more. If Firebase could
+not take the request, the relay tries once more after a pause and then
+leaves it to the next marked envelope.
+
+The request to Firebase is made after the sealed send was answered, so the
+answer and its timing are the same with and without a notification.
+
+**What leaves the relay** — to `fcm.googleapis.com` (HTTP v1, authorized
+with the operator's Firebase service account), per notification, the
+notification address and this fixed message, the same for every account
+and every envelope:
+
+```json
+{ "message": { "fid": "<notification address>",
+  "android": { "priority": "HIGH", "collapse_key": "new_message", "ttl": "1209600s",
+    "notification": { "body_loc_key": "push_new_message", "channel_id": "messages", "tag": "new_message" } },
+  "apns": { "headers": { "apns-push-type": "alert", "apns-priority": "10",
+      "apns-collapse-id": "new_message", "apns-expiration": "<now + ttl>" },
+    "payload": { "aps": { "alert": { "loc-key": "push.new_message" }, "sound": "new_message.caf" } } } } }
+```
+
+No account id, no envelope or envelope id, no sender, no count, no text:
+the words are in the app (`push_new_message` / `push.new_message`: "Yeni
+mesaj var" / "New message"). So is the sound: `sound` names a file in the
+iOS app, and an app without it plays the phone's default; on Android the
+sound is the one the app gave its `messages` channel. `ttl` is the mailbox
+lifetime (§4.10), at most 28 days. Tapping the notification opens the app as any launch does:
+locked (§5.4).
+
+**Clients**
+
+* Notifications are a setting of the phone, not of the account: they are
+  off after a restore or a transfer (§5.5, §5.6), and the backup carries
+  neither the setting nor the address. What a *contact* said in
+  `ProfileUpdate.notify` is part of that contact's stored profile and does
+  travel (`BackupContact.notify`, field 11), so a restored account goes on
+  marking its sends to the contacts who asked for it.
+* Turning them on: show the disclosure (§5.4), ask the operating system's
+  permission, start Firebase, register with FCM by installation ID (the
+  app never asks for a registration token; the address is whatever that
+  registration returns, §4.8), `PUT` the address, then send the
+  `ProfileUpdate` to every accepted contact. If a step fails,
+  nothing stays half-on: the setting is on only once the relay stored the
+  address.
+* While on: `PUT` the address again whenever Firebase replaces the
+  installation ID, and on a launch after a `PUT` that failed.
+* Turning them off: `DELETE` the address, unregister from FCM and delete
+  the Firebase installation on the phone, send `ProfileUpdate.notify = false` and remove delivered
+  notifications. The relay stops at the `DELETE`; a contact that has not
+  received the profile yet keeps marking envelopes, which then changes
+  nothing.
+* A notification never shows content: the app cannot read any while the
+  vault is locked, and it does not run for a notification. While the app
+  is in the foreground it shows none; when it opens it removes the
+  delivered one.
+* A message that arrives on the open connection during the background
+  grace period (§5.4) is shown as the same notification by the app itself,
+  without Firebase.
 
 ### 4.9 Media
 
@@ -1033,6 +1194,7 @@ complete; senders MAY send it to unsend.
 | Account registration date (UTC day) | with the account |
 | Account without any connection | deleted after 180 days (only a coarse last-seen *date* is stored) |
 | Avatar record (§4.12) | until replaced or deleted, or the account is deleted (also by the 180-day rule) |
+| Notification address (§4.8), only of a user who turned notifications on | until the user turns them off or it is replaced, Firebase reports it gone, the auth token is rotated, or the account is deleted (also by the 180-day rule) |
 
 The relay MUST NOT log request bodies, auth tokens or access keys, and SHOULD
 NOT log IP addresses (`LOG_IPS=false` by default). For the avatar endpoints
@@ -1055,6 +1217,7 @@ in clear (§9); it MUST NOT log, store or look up the name.
 | `DELETE /v1/accounts/me/avatar` | 200 / day / account, a budget of its own: a used-up `PUT` budget never delays taking a picture out of search |
 | `GET /v1/keys/{id}` | 120 / hour / account; one-time keys of one target: 60 / hour, whoever asks (then a bundle without them, §4.5) |
 | `PUT /v1/keys/envelope` | 20 / hour / account |
+| `PUT` / `DELETE /v1/accounts/me/push` (together) | 20 / hour / account |
 | `PUT /v1/messages/*` | 600 / min; per recipient and IP: 60 PoW sends / hour and 32 MiB of stored envelopes / hour |
 | `POST /v1/messages/ephemeral` | 3000 envelopes / min (each item counts) |
 | `GET /v1/ws` (upgrades) | 60 / min |
@@ -1529,8 +1692,10 @@ drafts.)
 
 ### 5.4 Receiving only while the app is open
 
-There are no push notifications (§1). The phone talks to the relay only while
-the app is open and unlocked:
+By default there are no push notifications (§1). With or without them the
+phone talks to the relay only while the app is open and unlocked: a
+notification (§4.8) tells the user to open the app, it never makes the app
+fetch or decrypt anything in the background.
 
 1. On open: unlock the vault (secret code or biometrics), execute overdue
    wipes (§5.3, §8.2), connect the WebSocket, receive the backlog until
@@ -1540,8 +1705,10 @@ the app is open and unlocked:
 3. On background: keep the connection for a **30-second grace period**
    (iOS `beginBackgroundTask`; Android simply keeps the process), so quickly
    switching to another app and back loses nothing. Messages arriving during
-   the grace period are received and stored normally; the app MAY show a
-   local "New message" notification for them (no push service is involved).
+   the grace period are received and stored normally; if the user turned
+   notifications on (§4.8), the app shows the same "New message"
+   notification for them itself (no push service is involved in that one),
+   otherwise it shows nothing.
    After the grace period: send presence OFFLINE (§8.6) and close the
    WebSocket. Envelopes that were in flight are persisted by the relay
    (fast path, §1.1), so nothing is lost; they arrive on the next open.
@@ -1557,9 +1724,10 @@ the app is open and unlocked:
    then.
 
 Consequences the apps MUST explain to users (onboarding, settings, website;
-TR + EN, see `docs/copy/no-push.md`):
+TR + EN, see `docs/copy/notifications.md`):
 
-* There is no notification when the app is closed. Open the app to check.
+* Unless the user turns notifications on, there is no notification when the
+  app is closed. Open the app to check.
 * A message waits on the relay until the recipient opens the app, at most
   **14 days**; after that it is deleted undelivered.
 * Senders see a clear status: *Sent* (accepted by the relay, waiting for the
@@ -1567,6 +1735,25 @@ TR + EN, see `docs/copy/no-push.md`):
   *Read* (optional). After 14 days without delivery: *Not delivered*.
 * Delivery receipts are therefore always sent (except for message requests);
   read receipts and typing indicators remain optional.
+
+**Before notifications are turned on** (§4.8) the app MUST say, in plain
+words and before it asks for the operating system's permission (TR + EN,
+`docs/copy/notifications.md`):
+
+* that the notification says only "Yeni mesaj var" / "New message": never
+  who wrote, what, or how many;
+* that Google (Firebase) and, on an iPhone, Apple will know that this phone
+  has us2us and when a notification reaches it;
+* that the us2us relay stores this phone's notification address with the
+  account, and learns which of the envelopes sent to the user are messages
+  rather than receipts and the like;
+* that the apps of the user's contacts are told that the user has
+  notifications on;
+* that turning notifications off again deletes the address from the relay.
+
+Notifications are turned on only by the user confirming that sheet. The app
+never turns them on by itself, never offers them at first launch, and asks
+for the operating system's notification permission for nothing else.
 
 ### 5.5 Account backup and restore (no server involved)
 
@@ -2392,7 +2579,7 @@ learns no contact list from it.
 ### 8.7 Profile updates
 
 * Every `ProfileUpdate` is complete: it sets every field (`username`,
-  `display_name`, `presence_sharing`, `updated_at`, and `profile_avatar` if
+  `display_name`, `presence_sharing`, `notify`, `updated_at`, and `profile_avatar` if
   the user chose a preset or a photo, §8.9), and the receiver replaces its
   stored profile of the sender with it. An empty field means "none" (no
   `profile_avatar`: the initial letter).
@@ -2401,6 +2588,13 @@ learns no contact list from it.
   picture is a change. Turning "Show in search" (§8.10) on or off is not:
   contacts get the picture either way.
 * `username` is a claim; it is shown as verified only as described in §3.3.
+* `notify` (field 7) says that the sender turned notifications on (§4.8)
+  and asks the receiver to mark its messages to the sender with `notify=1`.
+  The receiver stores it with the contact and applies it to every later
+  send, queued ones included. Turning notifications on or off is a change,
+  so the new value goes to every accepted contact. Apps before 2026-12-23
+  neither send nor read the field: absent means `false`, and their
+  messages never notify.
 * `profile_avatar` follows §8.9. A malformed one is shown as the initial
   letter and never makes the receiver drop the `ProfileUpdate`; the other
   fields apply.
@@ -2882,7 +3076,23 @@ as that memory (§9).
   envelopes (§1.1) that were held in memory and not yet acknowledged. The
   sender then sees "Gönderildi" / "Sent" without "İletildi" / "Delivered"
   and can resend. A graceful shutdown loses nothing.
-* Apple and Google are not involved at all: no push tokens, no push payloads.
+* Apple and Google are not involved at all, with no push tokens and no push
+  payloads, for a user who leaves notifications off (the default). For a
+  user who turns them on (§4.8): Google, and for an iPhone also Apple,
+  learn that the phone has us2us, hold a token for it, and see when each
+  notification is delivered, which is at most once per absence and close to
+  when a message arrived; they never see an account id, a sender or
+  content. The relay holds the phone's Firebase token with the account, a
+  durable identifier that, put together with Google's records, could tie
+  the account to a device and to its Google or Apple account. From
+  `notify=1` the relay also learns which envelopes to that user are
+  messages rather than receipts, reactions or profile traffic, which
+  padding otherwise hides. The user's contacts learn that the user has
+  notifications on. Whoever holds the operator's Firebase key can send that
+  phone "New message" notifications and nothing else. A user who needs none
+  of this to exist leaves notifications off; turning them off again deletes
+  the relay's token at once, while what Google and Apple recorded of past
+  deliveries is theirs.
 * Presence (§8.6) is end-to-end encrypted and the relay stores nothing about
   it, but each app start sends one batch of envelopes to all eligible
   contacts. A relay operator who logs IP addresses and timing could use those

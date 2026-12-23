@@ -119,14 +119,25 @@ us2us ships in **Turkish and English** from day one:
 | Store listings | TR + EN |
 | Docs | developer docs in English; user-facing docs and README summary in TR + EN |
 
-## Why no push notifications?
+## Why are notifications off by default?
 Push notifications go through Apple (APNs) or Google (FCM). Even a
 content-free push tells them, and anyone who can compel them, that this
 device uses us2us and when it receives messages, and it forces the relay to
-keep a mapping from accounts to device tokens. us2us removes that link
-entirely: phones receive only while the app is open, and the relay never
+keep a mapping from accounts to device tokens. By default us2us has no such
+link at all: phones receive only while the app is open, and the relay never
 talks to a third party. The cost is that there are no notifications when the
-app is closed; the apps explain this openly (`docs/copy/no-push.md`).
+app is closed.
+
+A user who would rather be told can turn notifications on (PROTOCOL.md
+§4.8). The apps say first what that shows to whom
+(`docs/copy/notifications.md`), and the design keeps it to the minimum:
+one fixed "New message" notification per absence through Firebase Cloud
+Messaging, with no sender, content, count or account id in it; one stored
+notification address (a Firebase installation ID) per opted-in account and
+nothing else; a mark on
+envelopes (`notify=1`) that only the apps of that user's accepted contacts
+set. Nothing of this exists for a user who leaves notifications off, and a
+relay without a Firebase key cannot send any.
 
 ## Why not fully peer-to-peer?
 iOS does not allow an app to keep a socket open in the background, so a pure
