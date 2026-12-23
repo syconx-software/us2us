@@ -19,8 +19,8 @@ android {
         applicationId = "com.syconx.us2us"
         minSdk = 28
         targetSdk = 36
-        versionCode = 20
-        versionName = "1.2.1"
+        versionCode = 21
+        versionName = "1.3.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // The Firebase project the app registers with for its optional notifications (PROTOCOL.md
         // §4.8), from the Android app of your own Firebase project. The values are handed in when
