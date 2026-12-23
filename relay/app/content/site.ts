@@ -3,7 +3,7 @@
  * languages; the `SiteText` type makes a missing translation a type error.
  * The landing page follows the "us2us Web" design; the privacy
  * policy mirrors PROTOCOL.md §4.10 (retention) and §9 (known limits), and
- * the "no notifications" texts follow docs/copy/no-push.md; change them
+ * the notification texts follow docs/copy/notifications.md; change them
  * together. The "why we built it" page has its own file, ./why.ts, and so
  * do the terms of use, ./terms.ts.
  *
@@ -253,16 +253,16 @@ export const site: Record<Locale, SiteText> = {
     },
     home: {
       title: 'us2us · Araya kimse giremez',
-      description: 'us2us iki kişi arasında kurulan özel bir hat. Telefon numarası istemez, bildirim göndermez; istersen sessiz kalan sohbetleri iz bırakmadan siler.',
+      description: 'us2us iki kişi arasında kurulan özel bir hat. Telefon numarası istemez, sen açmadıkça bildirim göndermez; istersen sessiz kalan sohbetleri iz bırakmadan siler.',
       hero: {
         badge: 'Kuantum sonrası, uçtan uca şifreli mesajlaşma',
         kicker: 'İki uç. Bir hat.',
         headline: 'Araya kimse giremez.',
-        intro: 'us2us iki kişi arasında kurulan özel bir hat. Telefon numarası istemez, bildirim göndermez; istersen sessiz kalan sohbetleri iz bırakmadan siler.',
+        intro: 'us2us iki kişi arasında kurulan özel bir hat. Telefon numarası istemez, sen açmadıkça bildirim göndermez; istersen sessiz kalan sohbetleri iz bırakmadan siler.',
         facts: [
           { icon: 'shield-check', text: 'Kuantum sonrası şifreleme' },
           { icon: 'phone-slash', text: 'Telefon numarası yok' },
-          { icon: 'bell-slash', text: 'Push bildirimi yok' },
+          { icon: 'bell-slash', text: 'Bildirimler kapalı gelir' },
           { icon: 'password', text: 'Gizli kodla kilitli' },
         ],
       },
@@ -271,7 +271,7 @@ export const site: Record<Locale, SiteText> = {
         label: 'Rakamlarla us2us',
         stats: [
           { value: '0', label: 'telefon numarası', text: 'Kayıt ve kişi bulma sadece kullanıcı adıyla.' },
-          { value: '0', label: 'push bildirimi', text: 'Mesajlar yalnızca uygulama açıkken gelir.' },
+          { value: '0', label: 'izinsiz bildirim', text: 'Bildirimler kapalı gelir. Açarsan yalnızca “Yeni mesaj var” yazar.' },
           { value: '2', label: 'uç', text: 'Her sohbet iki kişilik bir hat.' },
         ],
       },
@@ -286,9 +286,9 @@ export const site: Record<Locale, SiteText> = {
         ],
       },
       statuses: {
-        eyebrow: 'Push bildirimi yok',
-        title: 'Bildirim yok. Bilerek.',
-        intro: 'Bildirimler Apple ve Google sunucularından geçer, kilit ekranında iz bırakır. us2us’ta mesajlar yalnızca uygulama açıkken gelir; karşılığında her mesajın durumunu görürsün.',
+        eyebrow: 'Bildirimler kapalı gelir',
+        title: 'Bildirim senin kararın.',
+        intro: 'Bildirimler Apple ve Google sunucularından geçer; bu yüzden us2us’ta kapalı gelir ve mesajlar uygulama açıkken alınır. İstersen açarsın: kilit ekranında yalnızca “Yeni mesaj var” yazar, kimden geldiği ve ne yazdığı görünmez. Her mesajın durumunu ise hep görürsün.',
         label: 'Mesaj durumları',
         items: [
           { icon: 'check', tone: 'muted', label: 'Gönderildi', text: 'Alıcı uygulamayı açınca iletilecek.' },
@@ -354,7 +354,7 @@ export const site: Record<Locale, SiteText> = {
     privacy: {
       title: 'Gizlilik politikası',
       description: 'us2us sunucusunun ne sakladığı, ne kadar süre sakladığı ve neyi asla göremediği.',
-      updated: 'Son güncelleme: 14 Ekim 2026',
+      updated: 'Son güncelleme: 23 Aralık 2026',
       summary: [
         'us2us, bire bir konuşmalarınızın okunabilir geçmişini yalnızca sizin ve konuştuğunuz kişinin telefonunda tutacak şekilde tasarlandı. Topluluklarda bu geçmiş mesajı alan üyelerin cihazlarında bulunur.',
         'Sunucumuz (“aktarıcı”) yalnızca şifreli zarfları teslim edene kadar taşır. Mesajlarınızın içeriğini, konumunuzu ve mühürlü bir zarfın içindeki gönderen bilgisini okuyamaz; kullanıcı adınızı yalnızca özet (hash) olarak tutar, kişi listenizi hiç saklamaz. Neleri görebildiği ve bunlardan neler çıkarılabileceği aşağıda. Telefon numaranızı ya da e-posta adresinizi hiç istemeyiz.',
@@ -374,6 +374,7 @@ export const site: Record<Locale, SiteText> = {
         { data: 'Şifreli mesaj zarfları ve alıcı hesap kimliği', lifetime: 'Telefonunuz teslim aldığını onaylayana kadar, en fazla 14 gün' },
         { data: 'Şifreli dosyalar (fotoğraf, video, ses, belge) ve yükleyen hesap', lifetime: 'Silinene kadar (genellikle alıcı indirir indirmez), en fazla 14 gün' },
         { data: 'Kullanılmış istenmeyen mesaj önleme belirteçlerinin özetleri', lifetime: 'Belirtecin süresi dolana kadar (en fazla 10 dakika)' },
+        { data: 'Telefonunuzun bildirim adresi (Firebase kurulum kimliği) ve özeti, yalnızca bildirimleri açtıysanız (varsayılan: kapalı). Yanında zaman ya da sayaç tutulmaz.', lifetime: 'Bildirimleri kapatana, hesabınızı silene ya da başka bir telefona taşıyana kadar; Google adresin artık geçerli olmadığını bildirdiğinde de silinir' },
         { data: 'Profil resminiz, yalnızca “Aramada göster” açıksa (varsayılan): kullanıcı adınızdan türetilen bir anahtarla şifrelenmiş tek bir kayıt, boyutu (8, 16, 32 ya da 48 KiB) ve sürüm numarası. Kullanıcı adınızı bilen ya da tahmin eden herkes, aktarıcı da dahil, onu açabilir.', lifetime: 'Resminizi değiştirene, “Aramada göster”i kapatana, baş harfe dönene, kullanıcı adınızı değiştirene ya da hesabınızı silene kadar. Son sürüm numarası, eski bir kaydın geri gelmemesi için hesapla birlikte kalır.' },
       ],
       neverTitle: 'Sunucunun asla göremedikleri',
@@ -390,6 +391,7 @@ export const site: Record<Locale, SiteText> = {
       sees: [
         'Bağlandığınız andaki IP adresiniz. Aktarıcı IP adreslerini kayıt altına almaz; gizlemek isterseniz Tor ya da VPN kullanabilirsiniz.',
         'Her zarfın hangi hesaba gittiği, boyutu (dolgulu) ve zamanı.',
+        'Bildirimleri açtıysanız: size gelen zarflardan hangilerinin mesaj olduğu (okundu bilgisi, tepki ya da profil güncellemesi gibi şeylerden ayrı olarak) ve o zarf geldiğinde uygulamanızın açık olmadığı. Bildirimler kapalıyken zarflar böyle bir işaret taşımaz.',
         'Topluluklarda açık adlar, yönetici, üyeler, katılım istekleri ve arama sorguları. Topluluk teslimatları hesapla doğrulandığı için sunucu gönderen ve alıcı hesabı da bilir. Gizli topluluk yalnızca davetle bulunur; üyeliği sunucudan gizli değildir. Her iki topluluk türünde yönetici onayı gerekir.',
         'Hangi hesabın dosya yüklediği ve dosyanın (dolgulu) boyutu; bir sesli mesajın boyutu aşağı yukarı süresini ele verir.',
         'Yeni bir kişiyi bulduğunuzda ya da ondan ilk mesajı aldığınızda telefonunuz onun hesabını ve anahtarlarını sunucuya sorar. Bu sorgular hesabınızla yapıldığı için sunucu, her yeni kişi için bir kez, hangi hesabın hangi hesabı sorguladığını öğrenir.',
@@ -400,8 +402,9 @@ export const site: Record<Locale, SiteText> = {
       ],
       appleGoogleTitle: 'Apple, Google, bildirimler ve haritalar',
       appleGoogle: [
-        'us2us bildirim (push) kullanmaz. Mesajlarınızın tesliminde Apple ve Google hiç devrede değildir: ne bildirim gönderilir ne de cihazınızı tanıtan bir kimlik onlara ya da bize verilir. Bu yüzden kimin ne zaman mesaj aldığını öğrenemezler.',
-        'Bunun bedeli şu: uygulama kapalıyken yeni mesajları göremezsiniz. Mesajlarınız uygulamayı açtığınızda doğrudan sunucumuzdan gelir.',
+        'us2us’ta bildirimler kapalı gelir. Siz açmadıkça mesajlarınızın tesliminde Apple ve Google hiç devrede değildir: ne bildirim gönderilir ne de cihazınızı tanıtan bir kimlik onlara ya da bize verilir. Bu yüzden kimin ne zaman mesaj aldığını öğrenemezler. Bunun bedeli şu: uygulama kapalıyken yeni mesajları göremezsiniz. Mesajlarınız uygulamayı açtığınızda doğrudan sunucumuzdan gelir.',
+        'Bildirimleri Ayarlar › Bildirimler’den açabilirsiniz; uygulama, açmadan önce aşağıdakileri size gösterir. Açtığınızda telefonunuz Google’ın Firebase Cloud Messaging hizmetine kaydolur; iPhone’da bildirim ayrıca Apple’ın bildirim servisinden geçer. Google ve iPhone’da Apple, bu telefonda us2us olduğunu ve telefonunuza ne zaman bildirim ulaştığını görür; bu veriler onların gizlilik politikalarına tabidir. Sunucumuz telefonunuzun bildirim adresini hesabınızla birlikte saklar. Kişilerinizin uygulamaları, bildirim açtığınızı uçtan uca şifreli profil bilginizden öğrenir ve size gönderdikleri mesajları işaretler; sunucumuz böylece size gelen zarflardan hangilerinin mesaj olduğunu öğrenir.',
+        'Bildirimin kendisi herkes için aynıdır: yalnızca “Yeni mesaj var” yazar. Gönderen, içerik, mesaj sayısı ya da hesap kimliğiniz Google’a ya da Apple’a gönderilmez. Uygulamayı açana kadar kaç mesaj gelirse gelsin tek bildirim istenir; mesaj istekleri ve topluluk mesajları bildirim göndermez. Bildirimleri kapattığınızda adres sunucumuzdan hemen silinir; Google’ın ve Apple’ın geçmiş teslimlere dair kendi kayıtları onların denetimindedir. Uygulamadaki Firebase kitaplığı siz bildirimleri açmadan çalışmaz ve analiz bileşeni içermez.',
         'Haritalar: canlı konum haritasını açtığınızda harita görüntüleri Apple Haritalar’dan yüklenir; Apple, IP adresinizle birlikte görüntülenen bölgeyi görebilir, ama haritanın kimin konumunu gösterdiğini ve mesajlarınızı bilmez. Harita yalnızca siz açtığınızda yüklenir; sohbetteki konum balonları harita yüklemez. Harita görüntüleri sistem tarafından telefonunuzda önbelleğe alınabilir. Bir konumu “Apple Haritalar’da aç” ya da “Google Maps’te aç” ile açarsanız konumun koordinatları (Apple Haritalar’a, varsa yerin adı da) seçtiğiniz uygulamaya verilir; ondan sonrası o uygulamanın gizlilik politikasına tabidir. Süreli bir mesajdaki konumu başka bir uygulamada açarsanız, o uygulama konumu kendi geçmişinde tutabilir.',
         'Uygulamayı App Store ya da Google Play’den indirmeniz, Apple’ın ve Google’ın kendi gizlilik politikalarına tabidir.',
         'Beta: us2us’ı TestFlight ile deniyorsanız Apple, beta testi için topladığı bazı bilgileri bize gösterir: sizi e-postayla davet ettiysek adınız ve e-posta adresiniz, yükleme ve oturum sayıları, çökme raporları ve TestFlight’tan gönderdiğiniz geri bildirimler (eklediğiniz ekran görüntüleri dahil). Bunlar mesajlarınızı içermez; yalnızca geri bildirime eklediğiniz bir ekran görüntüsünde ne görünüyorsa o bize ulaşır. TestFlight’ı kullanmanız Apple’ın kendi koşullarına ve gizlilik politikasına tabidir.',
@@ -529,8 +532,12 @@ export const site: Record<Locale, SiteText> = {
           answer: 'Karşı tarafın kimlik anahtarı değişti demektir. Kimlik anahtarı yedekle birlikte taşındığı için bu sık olmaz; biri araya girmeye çalışıyorsa da bu uyarıyı görürsünüz. Uygulama siz karar verene kadar ona mesaj göndermez; ondan gelenler gelmeye devam eder. En güvenlisi, uyarıdaki “Karşılaştır”a dokunup numaraları yeniden karşılaştırmaktır (yan yana QR koduyla ya da başka bir kanaldan). “Doğrulamadan devam et”i seçerseniz mesajlarınız yeni numarayla gönderilir ama sohbet doğrulanmamış kalır; numaraları sonra istediğiniz zaman karşılaştırabilirsiniz.',
         },
         {
-          question: 'us2us neden bildirim göndermiyor?',
-          answer: 'Çünkü bildirimler Apple ve Google’ın sunucularından geçer ve hangi uygulamanın, hangi telefona, ne zaman mesaj gönderdiğini onlara bildirir. us2us’ta mesajlar sadece uygulama açıkken, doğrudan kör sunucumuz üzerinden alınır. Böylece Apple’a ve Google’a hiçbir şey bildirilmez. Sunucumuz bir zarfın hangi hesaba gittiğini yalnızca onu tutarken bilir, ne zaman teslim edildiğini de teslim ederken görür; ikisini de kayda geçirmez ve telefonunuz teslimi onaylar onaylamaz zarfı siler. Mesajlar, siz uygulamayı açana kadar şifreli olarak en fazla 14 gün bekler. Önemli bir şey bekliyorsanız karşı tarafa “us2us’a bak” demeniz yeterli.',
+          question: 'us2us’ta bildirimler neden kapalı geliyor?',
+          answer: 'Çünkü bildirimler Apple ve Google’ın sunucularından geçer ve hangi uygulamanın, hangi telefona, ne zaman bildirim gönderdiğini onlara bildirir. Bu yüzden us2us’ta bildirimler siz açmadıkça kapalıdır: mesajlar sadece uygulama açıkken, doğrudan kör sunucumuz üzerinden alınır ve Apple’a ve Google’a hiçbir şey bildirilmez. Sunucumuz bir zarfın hangi hesaba gittiğini yalnızca onu tutarken bilir, ne zaman teslim edildiğini de teslim ederken görür; ikisini de kayda geçirmez ve telefonunuz teslimi onaylar onaylamaz zarfı siler. Mesajlar, siz uygulamayı açana kadar şifreli olarak en fazla 14 gün bekler. Önemli bir şey bekliyorsanız karşı tarafa “us2us’a bak” demeniz yeterli; isterseniz bildirimleri de açabilirsiniz.',
+        },
+        {
+          question: 'Bildirimleri açarsam ne değişir?',
+          answer: 'Bildirimleri Ayarlar › Bildirimler’den açabilirsiniz; uygulama, açmadan önce neyin değişeceğini gösterir. Açtığınızda, uygulama kapalıyken yeni bir mesaj geldiğinde yalnızca “Yeni mesaj var” yazan tek bir bildirim alırsınız: kimin yazdığı, ne yazdığı ya da kaç mesaj olduğu yazmaz ve uygulamayı açana kadar ikinci bir bildirim gelmez. Karşılığında şunlar görünür olur: Google (iPhone’da ayrıca Apple) bu telefonda us2us olduğunu ve telefonunuza ne zaman bildirim ulaştığını görür; sunucumuz telefonunuzun bildirim adresini hesabınızla birlikte saklar ve size gelen zarflardan hangilerinin mesaj olduğunu öğrenir; kişilerinizin uygulamaları bildirim açtığınızı öğrenir. Mesajlarınızın içeriğini ve kimden geldiğini yine kimse göremez. Bildirimleri kapattığınızda adres sunucumuzdan hemen silinir.',
         },
         {
           question: 'Hesabımı nasıl silerim?',
@@ -588,16 +595,16 @@ export const site: Record<Locale, SiteText> = {
     },
     home: {
       title: 'us2us · No one gets in between',
-      description: 'us2us is a private line between two people. It never asks for your phone number, sends no notifications, and, if you want, erases quiet conversations without a trace.',
+      description: 'us2us is a private line between two people. It never asks for your phone number, sends no notifications unless you turn them on, and, if you want, erases quiet conversations without a trace.',
       hero: {
         badge: 'Post-quantum, end-to-end encrypted messaging',
         kicker: 'Two ends. One line.',
         headline: 'No one gets in between.',
-        intro: 'us2us is a private line between two people. It never asks for your phone number, sends no notifications, and, if you want, erases quiet conversations without a trace.',
+        intro: 'us2us is a private line between two people. It never asks for your phone number, sends no notifications unless you turn them on, and, if you want, erases quiet conversations without a trace.',
         facts: [
           { icon: 'shield-check', text: 'Post-quantum encryption' },
           { icon: 'phone-slash', text: 'No phone number' },
-          { icon: 'bell-slash', text: 'No push notifications' },
+          { icon: 'bell-slash', text: 'Notifications off by default' },
           { icon: 'password', text: 'Locked with a secret code' },
         ],
       },
@@ -606,7 +613,7 @@ export const site: Record<Locale, SiteText> = {
         label: 'us2us in numbers',
         stats: [
           { value: '0', label: 'phone numbers', text: 'Sign-up and search use usernames only.' },
-          { value: '0', label: 'push notifications', text: 'Messages arrive only while the app is open.' },
+          { value: '0', label: 'notifications by default', text: 'They stay off until you turn them on, and then say only “New message”.' },
           { value: '2', label: 'ends', text: 'Every conversation is a line between two people.' },
         ],
       },
@@ -621,9 +628,9 @@ export const site: Record<Locale, SiteText> = {
         ],
       },
       statuses: {
-        eyebrow: 'No push notifications',
-        title: 'No notifications. On purpose.',
-        intro: 'Notifications pass through Apple’s and Google’s servers and leave traces on your lock screen. On us2us, messages arrive only while the app is open — in return, you can see each message’s status.',
+        eyebrow: 'Notifications off by default',
+        title: 'Notifications are your call.',
+        intro: 'Notifications pass through Apple’s and Google’s servers, so on us2us they start switched off and messages arrive while the app is open. Turn them on if you like: the lock screen says only “New message”, never who wrote or what. Either way, you can see each message’s status.',
         label: 'Message statuses',
         items: [
           { icon: 'check', tone: 'muted', label: 'Sent', text: 'Will be delivered when they open the app.' },
@@ -689,7 +696,7 @@ export const site: Record<Locale, SiteText> = {
     privacy: {
       title: 'Privacy policy',
       description: 'What the us2us server stores, for how long, and what it can never see.',
-      updated: 'Last updated: 14 October 2026',
+      updated: 'Last updated: 23 December 2026',
       summary: [
         'us2us keeps readable one-to-one conversation history on your phone and the other person’s phone. In communities, that history lives on the devices of members who received each message.',
         'Our server (the “relay”) only carries encrypted envelopes until they are delivered. It cannot read what your messages say, your location, or the sender details inside a sealed envelope; it keeps your username only as a hash and never stores your contact list. What it can see, and what could be inferred from it, is listed below. We never ask for your phone number or e-mail address.',
@@ -709,6 +716,7 @@ export const site: Record<Locale, SiteText> = {
         { data: 'Encrypted message envelopes and the recipient account id', lifetime: 'Until your phone confirms delivery, at most 14 days' },
         { data: 'Encrypted files (photos, videos, voice, documents) and the uploading account', lifetime: 'Until deleted (usually right after the recipient downloads them), at most 14 days' },
         { data: 'Hashes of used anti-spam tokens', lifetime: 'Until the token expires (at most 10 minutes)' },
+        { data: 'Your phone’s notification address (a Firebase installation ID) and its hash, only if you turned notifications on (they are off by default). No time or counter is kept with it.', lifetime: 'Until you turn notifications off, delete your account or move it to another phone; also deleted when Google reports the address as no longer valid' },
         { data: 'Your profile picture, only while “Show in search” is on (the default): one record encrypted under a key derived from your username, its size (8, 16, 32 or 48 KiB) and its version number. Anyone who knows or guesses your username, the relay included, can open it.', lifetime: 'Until you change the picture, turn “Show in search” off, go back to the initial letter, change your username or delete your account. The last version number stays as long as the account, so that an old record cannot come back.' },
       ],
       neverTitle: 'What the relay can never see',
@@ -725,6 +733,7 @@ export const site: Record<Locale, SiteText> = {
       sees: [
         'Your IP address while you are connected. The relay does not log IP addresses; use Tor or a VPN if you want to hide yours.',
         'Which account each envelope is addressed to, its (padded) size and its time.',
+        'If you turned notifications on: which of the envelopes sent to you are messages (as opposed to read receipts, reactions or profile updates), and that your app was not open when such an envelope arrived. While notifications are off, envelopes carry no such mark.',
         'For communities: public names, owner, members, join requests and search queries. Community delivery uses account authentication, so the relay also knows sender and recipient accounts. Private communities are discoverable only by invitation; their membership is visible to the relay. Both community types require owner approval.',
         'Which account uploads a file, and its (padded) size; for a voice message the size roughly reveals its length.',
         'When you look up someone new, or get a first message from them, your phone asks the relay for their account and keys. These lookups are made with your account, so the relay learns, once per new contact, which account looked up which.',
@@ -735,8 +744,9 @@ export const site: Record<Locale, SiteText> = {
       ],
       appleGoogleTitle: 'Apple, Google, notifications and maps',
       appleGoogle: [
-        'us2us uses no push notifications. Apple and Google play no part in delivering your messages: no notification is ever sent, and no identifier of your device is given to them or to us, so they cannot learn who receives messages, or when.',
-        'The trade-off: while the app is closed you cannot see new messages. They arrive when you open the app, directly from our relay.',
+        'Notifications are off by default on us2us. Unless you turn them on, Apple and Google play no part in delivering your messages: no notification is sent, and no identifier of your device is given to them or to us, so they cannot learn who receives messages, or when. The trade-off: while the app is closed you cannot see new messages. They arrive when you open the app, directly from our relay.',
+        'You can turn notifications on in Settings › Notifications; before you do, the app shows you what follows. Your phone then registers with Google’s Firebase Cloud Messaging service; on an iPhone the notification also passes through Apple’s push service. Google and, on an iPhone, Apple can see that this phone has us2us and when a notification reaches it; that data is subject to their privacy policies. Our relay stores your phone’s notification address with your account. Your contacts’ apps learn from your end-to-end encrypted profile that you have notifications on, and mark the messages they send you; from those marks our relay learns which of the envelopes sent to you are messages.',
+        'The notification itself is the same for everyone: it says only “New message”. No sender, no content, no message count and no account id is sent to Google or Apple. Until you open the app, a single notification is requested however many messages arrive; message requests and community messages do not notify. When you turn notifications off, the address is deleted from our relay at once; what Google and Apple recorded of past deliveries is under their control. The Firebase library in the app does not run before you turn notifications on, and contains no analytics component.',
         'Maps: when you open the live-location map, its map images load from Apple Maps, so Apple can see the area shown, together with your IP address, but not whose location the map shows, nor anything of your messages. The map loads only when you open it; location bubbles in a chat load no map. The system may cache map images on your phone. If you open a place with “Open in Apple Maps” or “Open in Google Maps”, its coordinates (and, for Apple Maps, the place’s name if it has one) are handed to the app you chose; from then on, that app’s privacy policy applies. If you open a place from a disappearing message in another app, that app may keep it in its own history.',
         'Downloading the app from the App Store or Google Play is subject to Apple’s and Google’s own privacy policies.',
         'Beta: if you test us2us with TestFlight, Apple shows us some of what it collects for beta testing: your name and e-mail address if we invited you by e-mail, install and session counts, crash reports, and the feedback you send from TestFlight (including any screenshots you attach). None of this contains your messages; only what a screenshot you attach to feedback shows reaches us. Your use of TestFlight is subject to Apple’s own terms and privacy policy.',
@@ -864,8 +874,12 @@ export const site: Record<Locale, SiteText> = {
           answer: 'It means their identity key changed. The identity key moves with the backup, so this is not common, and it is also what you would see if someone tried to get in between. The app sends them nothing until you decide; their messages keep arriving. The safest choice is to tap “Compare” in the warning and compare the numbers again (scanning the QR code together, or over another channel). If you choose “Continue without verifying”, your messages are sent under the new number but the chat stays unverified; you can compare the numbers at any time later.',
         },
         {
-          question: 'Why doesn’t us2us send notifications?',
-          answer: 'Because notifications travel through Apple’s and Google’s servers and tell them which app sent a message to which phone, and when. In us2us, messages are fetched only while the app is open, directly from our blind relay. Apple and Google are told nothing. Our relay knows which account an envelope is for only while it holds it, and sees when it is delivered only while delivering it; it logs neither, and deletes the envelope as soon as your phone confirms delivery. Messages wait for you, encrypted, for up to 14 days. Waiting for something important? Just tell them “check us2us”.',
+          question: 'Why are notifications off by default on us2us?',
+          answer: 'Because notifications travel through Apple’s and Google’s servers and tell them which app notified which phone, and when. So on us2us they stay off unless you turn them on: messages are fetched only while the app is open, directly from our blind relay, and Apple and Google are told nothing. Our relay knows which account an envelope is for only while it holds it, and sees when it is delivered only while delivering it; it logs neither, and deletes the envelope as soon as your phone confirms delivery. Messages wait for you, encrypted, for up to 14 days. Waiting for something important? Just tell them “check us2us”, or turn notifications on.',
+        },
+        {
+          question: 'What changes if I turn notifications on?',
+          answer: 'You can turn them on in Settings › Notifications; the app shows what changes before you do. Once they are on, a message that arrives while the app is closed brings a single notification that says only “New message”: never who wrote, what they wrote or how many messages there are, and no second one until you open the app. In return, this becomes visible: Google (and, on an iPhone, Apple) can see that this phone has us2us and when a notification reaches it; our relay stores your phone’s notification address with your account and learns which of the envelopes sent to you are messages; your contacts’ apps learn that you have notifications on. Nobody can see what your messages say or who they are from. When you turn notifications off, the address is deleted from our relay right away.',
         },
         {
           question: 'How do I delete my account?',

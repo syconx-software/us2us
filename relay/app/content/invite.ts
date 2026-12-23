@@ -74,10 +74,10 @@ interface InviteText {
 export const inviteText: Record<Locale, InviteText> = {
   tr: {
     title: name => `@${name} seninle konuşmak istiyor · us2us`,
-    description: name => `us2us’ta @${name} seninle konuşmak istiyor. us2us iki kişi arasında kurulan özel bir hat: telefon numarası istemez, bildirim göndermez.`,
+    description: name => `us2us’ta @${name} seninle konuşmak istiyor. us2us iki kişi arasında kurulan özel bir hat: telefon numarası istemez, sen açmadıkça bildirim göndermez.`,
     kicker: 'Bir davetin var.',
     heading: name => `us2us’ta @${name} seninle konuşmak istiyor`,
-    intro: 'us2us iki kişi arasında kurulan özel bir hat. Telefon numarası istemez, bildirim göndermez; mesajlar uçtan uca şifrelenir ve yalnızca iki ucun telefonunda açılır.',
+    intro: 'us2us iki kişi arasında kurulan özel bir hat. Telefon numarası istemez, sen açmadıkça bildirim göndermez; mesajlar uçtan uca şifrelenir ve yalnızca iki ucun telefonunda açılır.',
     howTitle: 'Nasıl eklersin?',
     steps: name => ['us2us’u aç.', '“Yeni sohbet”e dokun.', `@${name} yaz ve mesaj isteği gönder.`],
     appNote: 'us2us telefonunda yüklüyse bu bağlantı uygulamayı doğrudan açar.',
@@ -85,10 +85,10 @@ export const inviteText: Record<Locale, InviteText> = {
   },
   en: {
     title: name => `@${name} wants to talk to you on us2us`,
-    description: name => `@${name} wants to talk to you on us2us, a private line between two people: no phone number, no notifications.`,
+    description: name => `@${name} wants to talk to you on us2us, a private line between two people: no phone number, no notifications unless you turn them on.`,
     kicker: 'You’re invited.',
     heading: name => `@${name} wants to talk to you on us2us`,
-    intro: 'us2us is a private line between two people. It never asks for your phone number and sends no notifications; messages are end-to-end encrypted and open only on the phones at either end.',
+    intro: 'us2us is a private line between two people. It never asks for your phone number and sends no notifications unless you turn them on; messages are end-to-end encrypted and open only on the phones at either end.',
     howTitle: 'How to add them',
     steps: name => ['Open us2us.', 'Tap “New chat”.', `Type @${name} and send a message request.`],
     appNote: 'If us2us is on your phone, this link opens the app directly.',

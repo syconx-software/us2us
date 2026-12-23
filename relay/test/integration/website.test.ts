@@ -78,8 +78,8 @@ describe('website', () => {
 
   it('serves every page in both languages with its key headings', async () => {
     const pages: Array<[string, string, string[]]> = [
-      ['/tr', 'tr', ['Araya kimse giremez.', 'Mesaj senin ucunda kilitlenir, yalnızca onun ucunda açılır.', 'Bildirim yok. Bilerek.', 'Sessiz kalan sohbet kendini siler.', 'Az iz bırakır. Kontrol sende kalır.', 'Hattın ucunda gerçekten o mu var?', 'Hattın iki ucu da sizde.']],
-      ['/en', 'en', ['No one gets in between.', 'Sealed at your end. Opened only at theirs.', 'No notifications. On purpose.', 'A quiet conversation deletes itself.', 'Fewer traces. You stay in control.', 'Is it really them on the other end?', 'Both ends of the line are yours.']],
+      ['/tr', 'tr', ['Araya kimse giremez.', 'Mesaj senin ucunda kilitlenir, yalnızca onun ucunda açılır.', 'Bildirim senin kararın.', 'Sessiz kalan sohbet kendini siler.', 'Az iz bırakır. Kontrol sende kalır.', 'Hattın ucunda gerçekten o mu var?', 'Hattın iki ucu da sizde.']],
+      ['/en', 'en', ['No one gets in between.', 'Sealed at your end. Opened only at theirs.', 'Notifications are your call.', 'A quiet conversation deletes itself.', 'Fewer traces. You stay in control.', 'Is it really them on the other end?', 'Both ends of the line are yours.']],
       ['/tr/gizlilik', 'tr', ['Gizlilik politikası', '180 gün', 'Güvenlik']],
       ['/en/privacy', 'en', ['Privacy policy', 'at most 14 days', 'Security']],
       ['/tr/kullanim-kosullari', 'tr', ['Kullanım koşulları', 'Uygunsuz içeriğe sıfır tolerans', 'Engelleme ve bildirme']],
@@ -105,8 +105,8 @@ describe('website', () => {
     const tr = textOf(await html('/tr'))
     const en = textOf(await html('/en'))
     // Ghost mode is optional.
-    expect(tr).toContain('Telefon numarası istemez, bildirim göndermez; istersen sessiz kalan sohbetleri iz bırakmadan siler.')
-    expect(en).toContain('It never asks for your phone number, sends no notifications, and, if you want, erases quiet conversations without a trace.')
+    expect(tr).toContain('Telefon numarası istemez, sen açmadıkça bildirim göndermez; istersen sessiz kalan sohbetleri iz bırakmadan siler.')
+    expect(en).toContain('It never asks for your phone number, sends no notifications unless you turn them on, and, if you want, erases quiet conversations without a trace.')
     // The account backup holds no messages.
     expect(tr).toContain('Şifreli hesap yedeği')
     expect(tr).toContain('Mesajlar yedeğe girmez.')
@@ -235,11 +235,11 @@ describe('website', () => {
     expect(en).toContain('Please write to security@us2us.app')
   })
 
-  it('dates the privacy policy 14 October 2026 and covers TestFlight and the security address', async () => {
+  it('dates the privacy policy 23 December 2026 and covers TestFlight and the security address', async () => {
     const tr = textOf(await html('/tr/gizlilik'))
     const en = textOf(await html('/en/privacy'))
-    expect(tr).toContain('Son güncelleme: 14 Ekim 2026')
-    expect(en).toContain('Last updated: 14 October 2026')
+    expect(tr).toContain('Son güncelleme: 23 Aralık 2026')
+    expect(en).toContain('Last updated: 23 December 2026')
     expect(tr).toContain('us2us’ı TestFlight ile deniyorsanız')
     expect(en).toContain('if you test us2us with TestFlight')
     expect(tr).toContain('Bir güvenlik açığı bulduysanız security@us2us.app adresine yazın.')
@@ -280,27 +280,42 @@ describe('website', () => {
     }
   })
 
-  it('explains, in both languages, that there are no push notifications', async () => {
+  it('explains, in both languages, that notifications are off unless the user turns them on', async () => {
     const pages: Array<[string, string]> = [
-      ['/tr', 'Bildirim yok. Bilerek.'],
-      ['/en', 'No notifications. On purpose.'],
-      ['/tr/destek', 'us2us neden bildirim göndermiyor?'],
-      ['/en/support', 'Why doesn’t us2us send notifications?'],
-      ['/tr/gizlilik', 'Mesajlarınızın tesliminde Apple ve Google hiç devrede değildir'],
-      ['/en/privacy', 'Apple and Google play no part in delivering your messages'],
+      ['/tr', 'Bildirim senin kararın.'],
+      ['/en', 'Notifications are your call.'],
+      ['/tr/destek', 'us2us’ta bildirimler neden kapalı geliyor?'],
+      ['/en/support', 'Why are notifications off by default on us2us?'],
+      ['/tr/gizlilik', 'Siz açmadıkça mesajlarınızın tesliminde Apple ve Google hiç devrede değildir'],
+      ['/en/privacy', 'Unless you turn them on, Apple and Google play no part in delivering your messages'],
     ]
     for (const [path, text] of pages) {
       const page = await html(path)
       expect(textOf(page), path).toContain(text)
+      // Plain words, not the trade's abbreviations.
       expect(page, path).not.toMatch(/APNs|FCM|push token|bildirim belirteci/i)
     }
     // The relay does see deliveries while it makes them; the FAQ says so instead of "nobody, not even us".
     const tr = textOf(await html('/tr/destek'))
     const en = textOf(await html('/en/support'))
-    expect(tr).toContain('Böylece Apple’a ve Google’a hiçbir şey bildirilmez.')
+    expect(tr).toContain('Apple’a ve Google’a hiçbir şey bildirilmez.')
     expect(en).toContain('Apple and Google are told nothing.')
     expect(tr).not.toContain('ne de bize bildirilir')
     expect(en).not.toContain('not us, gets a report')
+    // What turning them on shows to whom, and what the notification says.
+    expect(tr).toContain('Bildirimleri açarsam ne değişir?')
+    expect(tr).toContain('yalnızca “Yeni mesaj var” yazan tek bir bildirim alırsınız')
+    expect(tr).toContain('Google (iPhone’da ayrıca Apple) bu telefonda us2us olduğunu ve telefonunuza ne zaman bildirim ulaştığını görür')
+    expect(en).toContain('What changes if I turn notifications on?')
+    expect(en).toContain('a single notification that says only “New message”')
+    expect(en).toContain('Google (and, on an iPhone, Apple) can see that this phone has us2us and when a notification reaches it')
+    // The privacy policy lists the one thing the relay stores for it, and when it is deleted.
+    const trPrivacy = textOf(await html('/tr/gizlilik'))
+    const enPrivacy = textOf(await html('/en/privacy'))
+    expect(trPrivacy).toContain('Telefonunuzun bildirim adresi (Firebase kurulum kimliği) ve özeti, yalnızca bildirimleri açtıysanız')
+    expect(trPrivacy).toContain('Bildirimleri kapattığınızda adres sunucumuzdan hemen silinir')
+    expect(enPrivacy).toContain('Your phone’s notification address (a Firebase installation ID) and its hash, only if you turned notifications on')
+    expect(enPrivacy).toContain('When you turn notifications off, the address is deleted from our relay at once')
   })
 
   it('links the footer to the privacy, terms, security and support pages, and the language switch to the other version', async () => {

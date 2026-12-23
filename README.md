@@ -52,10 +52,11 @@ tutuyor mu?*
 - **Unutkan bir postacı.** Aradaki sunucu kapalı zarfı taşır, içine bakamaz,
   anahtarlara dokunamaz. Zarfı teslim eder etmez siler; teslim edemezse en geç
   14 gün sonra.
-- **Bildirim yok. Bilerek.** Bildirimler Apple'ın ve Google'ın sunucularından
-  geçer ve kimin ne zaman mesaj aldığını onlara söyler. us2us bildirim
-  göndermez; mesajların uygulamayı açtığında gelir. Cevap vermek için herkes
-  kendi zamanını seçer.
+- **Bildirimler kapalı gelir. Bilerek.** Bildirimler Apple'ın ve Google'ın
+  sunucularından geçer ve kimin ne zaman mesaj aldığını onlara söyler. Sen
+  açmadıkça us2us bildirim göndermez; mesajların uygulamayı açtığında gelir.
+  Açarsan uygulama önce neyin görünür olacağını söyler ve bildirimde yalnızca
+  "Yeni mesaj var" yazar; kimden geldiği ve ne yazdığı hiçbir zaman görünmez.
 - **Bire bir konuşmalar yalnızca iki telefonda.** Bulut yedeği yok, sunucuda geçmiş yok.
 - **Gizli kodla kilitli.** Telefondaki her şey, 6 haneli gizli kodundan ve
   telefondan hiç çıkmayan bir cihaz sırrından türetilen bir anahtarla
@@ -204,10 +205,11 @@ conversation between those two people?*
 - **A forgetful postman.** The relay carries sealed envelopes, cannot look
   inside and never touches the keys. It deletes an envelope as soon as it is
   delivered, and after 14 days at the latest if it never is.
-- **No notifications. On purpose.** Notifications pass through Apple's and
-  Google's servers and tell them who gets messages and when. us2us sends none;
-  your messages arrive when you open the app. Everyone chooses their own time
-  to answer.
+- **Notifications start off. On purpose.** Notifications pass through Apple's
+  and Google's servers and tell them who gets messages and when. Unless you
+  turn them on, us2us sends none; your messages arrive when you open the app.
+  If you do turn them on, the app first says what becomes visible, and the
+  notification only ever says "New message", never who wrote or what.
 - **One-to-one conversations live only on the two phones.** No cloud backup, no history on
   the server.
 - **Locked with a secret code.** Everything on the phone is encrypted with a key
